@@ -29,7 +29,7 @@ export function AdminSidebar() {
 
 
   return (
-    <aside className="w-64 bg-slate-900 border-r border-white/10 hidden md:flex flex-col h-screen fixed left-0 top-0 bottom-0 z-50">
+    <aside className="w-64 bg-slate-900 border-r border-white/10 flex flex-col h-full">
       <div className="h-16 px-6 border-b border-white/10 flex items-center gap-3">
         <div className="bg-blue-600 p-2 rounded-lg">
           <Shield className="w-5 h-5 text-white" />

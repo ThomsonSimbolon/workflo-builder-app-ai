@@ -6,7 +6,7 @@ import { useSelector } from 'react-redux';
 import { RootState } from '@/lib/store/store';
 import { isAdmin } from '@/lib/rbac/permissions';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
-import { Loader2 } from 'lucide-react';
+
 
 import { AdminHeader } from '@/components/admin/AdminHeader';
 
@@ -15,18 +15,33 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
+  useEffect(() => {
+    // Close sidebar on mobile by default
+    if (window.innerWidth < 768) {
+      setIsSidebarOpen(false);
+    }
+  }, []);
+
   // Client-side auth check removed to prevent conflicts with Middleware/Server-side guards
   // user data is still retrieved for UI components
   
   return (
-    <div className="flex min-h-screen bg-slate-950 text-slate-50">
-       {/* Sidebar Wrapper - Fixed width to reserve space for the fixed sidebar */}
-       <div className={`hidden md:block w-64 flex-shrink-0 transition-all duration-300 ${isSidebarOpen ? 'w-64' : 'w-0 overflow-hidden'}`}>
+    <div className="flex min-h-screen bg-slate-950 text-slate-50 relative">
+       {/* Mobile Backdrop */}
+       {isSidebarOpen && (
+         <div 
+           className="fixed inset-0 bg-black/50 z-40 md:hidden backdrop-blur-sm"
+           onClick={() => setIsSidebarOpen(false)}
+         />
+       )}
+
+       {/* Sidebar Wrapper */}
+       <div className={`fixed inset-y-0 left-0 z-50 w-64 border-r border-white/5 bg-slate-950 transition-all duration-300 md:relative md:border-r-0 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:w-0 md:overflow-hidden md:translate-x-0'}`}>
           <AdminSidebar />
        </div>
        
        {/* Main Content Area */}
-       <div className="flex-1 flex flex-col min-h-screen relative">
+       <div className="flex-1 flex flex-col min-h-screen relative w-full overflow-x-hidden">
          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-blue-900/10 via-slate-950 to-slate-950 pointer-events-none fixed" />
          
          <AdminHeader onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
