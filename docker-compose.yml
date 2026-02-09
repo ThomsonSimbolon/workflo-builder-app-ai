@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  # --- Infrastructure ---
+
+  redis:
+    image: redis:alpine
+    container_name: workflow-redis
+    ports:
+      - "6379:6379"
+    logging:
+      driver: none
+    networks:
+      - workflow-network
+
+  mysql:
+    image: mysql:8.0
+    container_name: workflow-db
+    command: --default-authentication-plugin=mysql_native_password
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: workflow_builder
+      MYSQL_USER: thomson
+      MYSQL_PASSWORD: password
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - workflow-network
+    healthcheck:
+      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+
+  # Admin UI for MySQL
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: workflow-phpmyadmin
+    environment:
+      PMA_HOST: mysql
+      PMA_USER: root
+      PMA_PASSWORD: password
+    ports:
+      - "8080:80"
+    depends_on:
+      - mysql
+    networks:
+      - workflow-network
+
+volumes:
+  mysql_data:
+
+networks:
+  workflow-network:
