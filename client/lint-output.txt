@@ -1,0 +1,50 @@
+
+> client@0.1.0 lint
+> eslint
+
+
+D:\workflow-builder\client\src\components\Providers.tsx
+  14:8   error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+D:\workflow-builder\client\src\components\Providers.tsx:14:8
+  12 | }) {
+  13 |   const storeRef = useRef<AppStore>();
+> 14 |   if (!storeRef.current) {
+     |        ^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  15 |     storeRef.current = makeStore();
+  16 |   }
+  17 |
+
+To initialize a ref only once, check that the ref is null with the pattern `if (ref.current == null) { ref.current = ... }`  react-hooks/refs
+  21:24  error  Error: Cannot access refs during render
+
+React refs are values that are not needed for rendering. Refs should only be accessed outside of render, such as in event handlers or effects. Accessing a ref value (the `current` property) during render can cause your component not to update as expected (https://react.dev/reference/react/useRef).
+
+D:\workflow-builder\client\src\components\Providers.tsx:21:24
+  19 |     // ReactFlowProvider is required for useReactFlow hook which is used in the Canvas
+  20 |     <ReactFlowProvider>
+> 21 |       <Provider store={storeRef.current}>{children}</Provider>
+     |                        ^^^^^^^^^^^^^^^^ Cannot access ref value during render
+  22 |     </ReactFlowProvider>
+  23 |   );
+  24 | }               react-hooks/refs
+
+D:\workflow-builder\client\src\components\workflow\canvas\WorkflowCanvas.tsx
+   3:30  warning  'useMemo' is defined but never used            @typescript-eslint/no-unused-vars
+  12:3   warning  'ReactFlowProvider' is defined but never used  @typescript-eslint/no-unused-vars
+  35:42  warning  'workflowId' is defined but never used         @typescript-eslint/no-unused-vars
+  39:11  warning  'theme' is assigned a value but never used     @typescript-eslint/no-unused-vars
+
+D:\workflow-builder\client\src\components\workflow\inspector\InspectorPanel.tsx
+  6:10  warning  'cn' is defined but never used  @typescript-eslint/no-unused-vars
+
+D:\workflow-builder\client\src\components\workflow\sidebar\Sidebar.tsx
+  3:17  warning  'memo' is defined but never used  @typescript-eslint/no-unused-vars
+
+D:\workflow-builder\client\src\types\workflow.ts
+  3:41  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+✖ 9 problems (3 errors, 6 warnings)
+

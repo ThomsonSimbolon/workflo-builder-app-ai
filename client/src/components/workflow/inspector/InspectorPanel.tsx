@@ -1,0 +1,273 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useAppSelector } from '@/lib/store/hooks';
+import { useReactFlow } from 'reactflow';
+import { 
+  Settings, 
+  Info, 
+  Layers, 
+  Sliders, 
+  Code, 
+  AlertTriangle,
+  Clock,
+  RotateCw,
+  XCircle,
+  CheckCircle2
+} from 'lucide-react';
+
+export default function InspectorPanel() {
+  const { inspectorOpen } = useAppSelector((state) => state.ui);
+  const selectedNodeId = useAppSelector((state) => state.node.selectedNodeId);
+  const { getNode, setNodes } = useReactFlow();
+  
+  const [activeTab, setActiveTab] = useState<'general' | 'settings' | 'advanced'>('general');
+
+  // Local state for form fields to avoid excessive re-renders on every keystroke
+  const [label, setLabel] = useState('');
+  const [description, setDescription] = useState('');
+
+  const selectedNode = selectedNodeId ? getNode(selectedNodeId) : null;
+
+  useEffect(() => {
+    if (selectedNode) {
+        setLabel(selectedNode.data.label || '');
+        setDescription(selectedNode.data.description || '');
+    }
+  }, [selectedNodeId, selectedNode]);
+
+  // if (!inspectorOpen) return null; // Removed check to allow animation
+
+  const handleUpdate = (field: string, value: any) => {
+    if (!selectedNodeId) return;
+    
+    setNodes((nds) => 
+      nds.map((node) => {
+        if (node.id === selectedNodeId) {
+            return {
+                ...node,
+                data: {
+                    ...node.data,
+                    [field]: value
+                }
+            };
+        }
+        return node;
+      })
+    );
+  };
+
+  const handleLabelChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      setLabel(e.target.value);
+  };
+
+  const handleLabelBlur = () => {
+      handleUpdate('label', label);
+  };
+  
+    const handleDescriptionChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      setDescription(e.target.value);
+  };
+
+  const handleDescriptionBlur = () => {
+      handleUpdate('description', description);
+  };
+
+
+  const TabButton = ({ id, label, icon: Icon }: { id: string, label: string, icon: any }) => (
+    <button
+      onClick={() => setActiveTab(id as any)}
+      className={`flex flex-1 items-center justify-center gap-2 border-b-2 py-3 text-xs font-medium transition-colors ${
+        activeTab === id
+          ? 'border-blue-500 text-blue-400'
+          : 'border-transparent text-slate-400 hover:text-slate-200'
+      }`}
+    >
+      <Icon className="h-3.5 w-3.5" />
+      {label}
+    </button>
+  );
+
+  return (
+    <aside className={`${inspectorOpen ? 'w-96 translate-x-0 opacity-100' : 'w-0 translate-x-full opacity-0 overflow-hidden'} flex flex-col border-l border-white/10 bg-slate-900/90 backdrop-blur-xl transition-all duration-300 h-full`}>
+      {/* Header */}
+      <div className="flex items-center gap-2 border-b border-white/10 p-4 text-slate-200 bg-slate-900/50">
+        <Settings className="h-4 w-4 text-blue-400" />
+        <span className="font-semibold">Inspector</span>
+      </div>
+
+      {selectedNode ? (
+        <>
+            {/* Node Identity / Badge */}
+             <div className="px-4 py-4 bg-slate-800/30 border-b border-white/5">
+                 <div className="flex items-center justify-between mb-2">
+                     <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Node ID</span>
+                     <span className="text-xs font-mono text-slate-400 truncate max-w-[150px]" title={selectedNode.id}>{selectedNode.id}</span>
+                 </div>
+                 <div className="flex items-center gap-2">
+                    <div className={`
+                        flex items-center justify-center h-8 w-8 rounded-lg 
+                        ${selectedNode.type === 'trigger' ? 'bg-blue-500/20 text-blue-400' : 'bg-emerald-500/20 text-emerald-400'}
+                    `}>
+                        <Layers className="h-4 w-4" />
+                    </div>
+                    <div>
+                        <div className="text-sm font-semibold text-white">{selectedNode.data.label}</div>
+                        <div className="text-xs text-slate-400 capitalize">{selectedNode.type} Node</div>
+                    </div>
+                 </div>
+             </div>
+
+          {/* Tabs */}
+          <div className="flex border-b border-white/10 bg-slate-900/50">
+            <TabButton id="general" label="General" icon={Info} />
+            <TabButton id="settings" label="Settings" icon={Sliders} />
+            <TabButton id="advanced" label="Advanced" icon={Code} />
+          </div>
+
+          {/* Content */}
+          <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
+            
+            {/* GENERAL TAB */}
+            {activeTab === 'general' && (
+              <div className="flex flex-col gap-5">
+                <div className="flex flex-col gap-2">
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Label</label>
+                  <input
+                    type="text"
+                    value={label}
+                    onChange={handleLabelChange}
+                    onBlur={handleLabelBlur}
+                    className="w-full rounded-md border border-white/10 bg-slate-800 p-2.5 text-sm text-white focus:border-blue-500 focus:outline-none transition-all placeholder:text-slate-600"
+                    placeholder="e.g. Receive Webhook"
+                  />
+                </div>
+                
+                 <div className="flex flex-col gap-2">
+                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Description</label>
+                  <textarea
+                    value={description}
+                    onChange={handleDescriptionChange}
+                    onBlur={handleDescriptionBlur}
+                    className="w-full rounded-md border border-white/10 bg-slate-800 p-2.5 text-sm text-white focus:border-blue-500 focus:outline-none transition-all min-h-[100px] placeholder:text-slate-600 resize-y"
+                    placeholder="Describe what this node does..."
+                  />
+                </div>
+
+                {/* Validation Info (Mock) */}
+                <div className="rounded-md bg-yellow-500/10 border border-yellow-500/20 p-3 flex items-start gap-3">
+                    <AlertTriangle className="h-4 w-4 text-yellow-500 mt-0.5" />
+                    <div className="flex-1">
+                        <div className="text-xs font-medium text-yellow-500 mb-1">Configuration Warning</div>
+                        <div className="text-xs text-yellow-200/80 leading-relaxed">
+                            This node is missing required connection credentials. Please configure them in the Settings tab.
+                        </div>
+                    </div>
+                </div>
+              </div>
+            )}
+
+            {/* SETTINGS TAB */}
+            {activeTab === 'settings' && (
+                <div className="flex flex-col gap-6">
+                    {/* Execution Settings */}
+                    <div>
+                        <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <Clock className="h-3 w-3" /> Execution
+                        </h3>
+                         <div className="space-y-4">
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-xs text-slate-400">Timeout (ms)</label>
+                                    <input 
+                                        type="number" 
+                                        className="w-full rounded bg-slate-800 border border-white/10 p-2 text-sm text-slate-200 focus:border-blue-500 outline-none"
+                                        placeholder="30000"
+                                        defaultValue={30000}
+                                    />
+                                </div>
+                                <div className="flex flex-col gap-2">
+                                    <label className="text-xs text-slate-400">Retries</label>
+                                    <input 
+                                        type="number" 
+                                        className="w-full rounded bg-slate-800 border border-white/10 p-2 text-sm text-slate-200 focus:border-blue-500 outline-none"
+                                        placeholder="0"
+                                        defaultValue={3}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div className="w-full h-px bg-white/5" />
+
+                    {/* Error Handling */}
+                    <div>
+                        <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-3 flex items-center gap-2">
+                            <AlertTriangle className="h-3 w-3" /> Error Handling
+                        </h3>
+                         <div className="flex flex-col gap-3">
+                            <label className="flex items-center gap-3 p-3 rounded-md border border-white/10 bg-slate-800/50 cursor-pointer hover:bg-slate-800 transition-colors">
+                                <input type="radio" name="error-strategy" className="accent-blue-500" defaultChecked />
+                                <div>
+                                    <div className="text-sm font-medium text-slate-200">Fail Workflow</div>
+                                    <div className="text-xs text-slate-500">Stop execution immediately</div>
+                                </div>
+                            </label>
+                            <label className="flex items-center gap-3 p-3 rounded-md border border-white/10 bg-slate-800/50 cursor-pointer hover:bg-slate-800 transition-colors">
+                                <input type="radio" name="error-strategy" className="accent-blue-500" />
+                                <div>
+                                    <div className="text-sm font-medium text-slate-200">Continue on Error</div>
+                                    <div className="text-xs text-slate-500">Ignore and proceed to next node</div>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ADVANCED TAB */}
+            {activeTab === 'advanced' && (
+                <div className="flex flex-col gap-6">
+                    <div>
+                        <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Input Schema</h3>
+                        <div className="bg-slate-950 p-3 rounded-md border border-white/10 font-mono text-xs text-emerald-400 overflow-x-auto">
+                            <pre>{JSON.stringify({
+                                "type": "object",
+                                "properties": {
+                                    "url": { "type": "string" },
+                                    "method": { "enum": ["GET", "POST"] }
+                                }
+                            }, null, 2)}</pre>
+                        </div>
+                    </div>
+
+                     <div>
+                        <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Output Schema</h3>
+                        <div className="bg-slate-950 p-3 rounded-md border border-white/10 font-mono text-xs text-blue-400 overflow-x-auto">
+                            <pre>{JSON.stringify({
+                                "type": "object",
+                                "properties": {
+                                    "status": { "type": "number" },
+                                    "data": { "type": "any" }
+                                }
+                            }, null, 2)}</pre>
+                        </div>
+                    </div>
+                </div>
+            )}
+            
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-col items-center justify-center flex-1 py-12 text-slate-500">
+          <div className="h-16 w-16 rounded-full bg-slate-800/50 flex items-center justify-center mb-4">
+            <Info className="h-8 w-8 opacity-50" />
+          </div>
+          <p className="text-sm font-medium">No node selected</p>
+          <p className="text-xs max-w-[200px] text-center mt-2 opacity-70">Click on any node in the canvas to view and edit its properties.</p>
+        </div>
+      )}
+    </aside>
+  );
+}
