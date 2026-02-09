@@ -54,8 +54,13 @@ The system follows a strict versioning lifecycle to prevent breaking active proc
 ### 2. Execution Engine
 1.  **Trigger**: User triggers a workflow via API (`POST /execution/:workflowId/trigger`).
 2.  **Dispatch**: Server finds the `active` version and pushes the `Trigger` node job to Redis (BullMQ).
+    *   **Concurrency Control**: The system enforces **Singleton Execution** per workflow version. If an execution is already `RUNNING` or `PENDING` for a version, new trigger attempts are rejected (409 Conflict).
 3.  **Processing**: The **Worker** service consumes the job:
     *   Executes the node logic (simulated async work).
+    *   **Execution Policies**: Workers enforced node-level policies defined in the workflow:
+        *   `retryCount`: Number of retries on failure (mapped to job attempts).
+        *   `timeout`: Maximum execution time (milliseconds).
+        *   `errorStrategy`: `FAIL` (stop workflow) or `CONTINUE` (mark failed but proceed).
     *   Updates status in MySQL (`WorkflowExecutionStep`).
     *   Emits real-time events (`step:start`, `step:complete`) via Redis Pub/Sub to the Server -> Client.
     *   Identifies next nodes via edges and enqueues them.

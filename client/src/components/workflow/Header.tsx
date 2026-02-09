@@ -27,6 +27,8 @@ import {
 } from 'lucide-react';
 import { useReactFlow } from 'reactflow';
 import { useAppSelector } from '@/lib/store/hooks';
+import { RequirePermission } from '@/lib/rbac/guards';
+import { can } from '@/lib/rbac/permissions';
 
 interface HeaderProps {
     workflowId: string;
@@ -63,6 +65,7 @@ export default function Header({
 }: HeaderProps) {
   const { status: executionStatus } = useAppSelector((state) => state.execution);
   const { currentVersion } = useAppSelector((state) => state.workflow);
+  const { user } = useAppSelector((state) => state.auth);
 
   // Version mocking (since we assume backend might not fully support multi-version fetching yet or we want to demo it)
   const versions = ['v1.2 (Draft)', 'v1.1 (Live)', 'v1.0'];
@@ -222,30 +225,36 @@ export default function Header({
             History
           </button>
 
-          <button className="flex items-center gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-medium hover:bg-white/10 transition-colors">
-            <Save className="h-4 w-4" />
-            Save
-          </button>
+          <RequirePermission resource="workflow" action="write">
+            <button className="flex items-center gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-medium hover:bg-white/10 transition-colors">
+              <Save className="h-4 w-4" />
+              Save
+            </button>
+          </RequirePermission>
           
-          <button className="flex items-center gap-2 rounded-md border border-blue-500/20 bg-blue-500/10 px-3 py-1.5 text-sm font-medium text-blue-400 hover:bg-blue-500/20 transition-colors">
-            <UploadCloud className="h-4 w-4" />
-            Publish
-          </button>
+          <RequirePermission resource="workflow" action="publish">
+            <button className="flex items-center gap-2 rounded-md border border-blue-500/20 bg-blue-500/10 px-3 py-1.5 text-sm font-medium text-blue-400 hover:bg-blue-500/20 transition-colors">
+              <UploadCloud className="h-4 w-4" />
+              Publish
+            </button>
+          </RequirePermission>
           
           <div className="h-6 w-px bg-white/10 mx-1" />
           
-          <button 
-            onClick={onRun}
-            disabled={isRunning}
-            className={`flex items-center gap-2 rounded-md bg-green-600 px-4 py-1.5 text-sm font-medium text-white shadow-[0_0_15px_rgba(22,163,74,0.4)] hover:bg-green-500 transition-all ${isRunning ? 'opacity-50 cursor-not-allowed' : ''}`}
-          >
-            {isRunning ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-                <Play className="h-4 w-4 fill-current" />
-            )}
-            {isRunning ? 'Running...' : 'Run'}
-          </button>
+          {(can(user, 'workflow', 'run') || can(user, 'execution', 'run')) && (
+            <button 
+                onClick={onRun}
+                disabled={isRunning}
+                className={`flex items-center gap-2 rounded-md bg-green-600 px-4 py-1.5 text-sm font-medium text-white shadow-[0_0_15px_rgba(22,163,74,0.4)] hover:bg-green-500 transition-all ${isRunning ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+                {isRunning ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                    <Play className="h-4 w-4 fill-current" />
+                )}
+                {isRunning ? 'Running...' : 'Run'}
+            </button>
+          )}
         </div>
       </header>
   );

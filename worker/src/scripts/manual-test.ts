@@ -1,5 +1,5 @@
 
-import { executeWorkflow } from '../services/execution';
+import { addNodeJob } from '../services/queue';
 import { Workflow, WorkflowVersion, WorkflowExecution, WorkflowExecutionStep, sequelize } from '../models';
 import dotenv from 'dotenv';
 import path from 'path';
@@ -50,16 +50,38 @@ const runTest = async () => {
 
         // 2. Run Execution Logic
         console.log('--- Starting Execution ---');
-        await executeWorkflow(execution.id, version.id, execution.context);
-        console.log('--- Execution Finished ---');
+        
+        // Enqueue the first node (Trigger)
+        await addNodeJob({
+            executionId: execution.id,
+            workflowVersionId: version.id,
+            nodeId: 'trigger',
+            input: execution.context
+        });
+        
+        console.log('Job sent to queue. Waiting for execution...');
+
+        // Poll for completion (Wait up to 10 seconds)
+        let steps: WorkflowExecutionStep[] = [];
+        for (let i = 0; i < 10; i++) {
+            await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1s
+            
+            steps = await WorkflowExecutionStep.findAll({
+                where: { executionId: execution.id },
+                order: [['createdAt', 'ASC']]
+            });
+            
+            console.log(`[${i+1}s] Steps completed: ${steps.filter(s => s.status === 'COMPLETED').length}/${definition.nodes.length}`);
+            
+            if (steps.filter(s => s.status === 'COMPLETED').length >= definition.nodes.length) {
+                break;
+            }
+        }
+        
+        console.log('--- Execution Finished (or Timed Out) ---');
 
         // 3. Verify Results
-        const steps = await WorkflowExecutionStep.findAll({
-            where: { executionId: execution.id },
-            order: [['createdAt', 'ASC']]
-        });
-
-        console.log(`Total Steps Executed: ${steps.length}`);
+        console.log(`Total Steps Recorded: ${steps.length}`);
         steps.forEach((step, index) => {
             console.log(`[Step ${index + 1}] Node: ${step.nodeId}, Status: ${step.status}`);
         });
@@ -67,7 +89,7 @@ const runTest = async () => {
         if (steps.length === 3 && steps[0].nodeId === 'trigger' && steps[1].nodeId === 'step-1' && steps[2].nodeId === 'step-2') {
             console.log('✅ TEST PASSED: All steps executed in correct order.');
         } else {
-            console.error('❌ TEST FAILED: Steps mismatch.');
+            console.error('❌ TEST FAILED: Steps mismatch or timeout.');
         }
 
     } catch (error) {

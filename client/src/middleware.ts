@@ -1,0 +1,68 @@
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+
+interface UserPayload {
+  role: string;
+}
+
+function parseJwt(token: string): UserPayload | null {
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = atob(base64);
+    return JSON.parse(jsonPayload);
+  } catch (e) {
+    return null;
+  }
+}
+
+export function middleware(request: NextRequest) {
+  const token = request.cookies.get('token')?.value; 
+
+  const isAuthPage = request.nextUrl.pathname.startsWith('/auth');
+  const isDashboardPage = request.nextUrl.pathname.startsWith('/dashboard');
+  const isAdminPage = request.nextUrl.pathname.startsWith('/admin');
+
+  // If user has token (is logged in)
+  if (token) {
+    const decoded = parseJwt(token);
+    
+    if (decoded) {
+      const role = decoded.role;
+
+      // Redirect authenticated users away from auth pages
+      if (isAuthPage) {
+        if (role === 'ADMIN') {
+           return NextResponse.redirect(new URL('/admin', request.url));
+        }
+        return NextResponse.redirect(new URL('/dashboard', request.url));
+      }
+      
+      // Redirect ADMIN accessing /dashboard to /admin
+      if (isDashboardPage && role === 'ADMIN' && !request.nextUrl.pathname.startsWith('/dashboard/admin')) { 
+         // Note: /admin route is handled by app/(dashboard)/admin, so url is /admin
+         // Check if they are trying to access standard dashboard
+         return NextResponse.redirect(new URL('/admin', request.url));
+      }
+
+      // Redirect USER accessing /admin to /dashboard
+      if (isAdminPage && role !== 'ADMIN') {
+         return NextResponse.redirect(new URL('/dashboard', request.url));
+      }
+
+    }
+  } else {
+    // If user is NOT logged in
+    
+    // If trying to access protected pages (dashboard, admin), redirect to login
+    if (isDashboardPage || isAdminPage) {
+      return NextResponse.redirect(new URL('/auth/login', request.url));
+    }
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ['/dashboard/:path*', '/admin/:path*', '/auth/:path*'],
+};

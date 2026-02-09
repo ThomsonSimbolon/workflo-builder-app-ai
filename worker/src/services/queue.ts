@@ -27,6 +27,26 @@ export interface NodeJobData {
   input: any;
 }
 
-export const addNodeJob = async (data: NodeJobData) => {
-  await workflowQueue.add('execute-node', data);
+export interface NodeJobOptions {
+  retryCount?: number;
+  timeout?: number; // in milliseconds
+}
+
+export const addNodeJob = async (data: NodeJobData, options?: NodeJobOptions) => {
+    const jobOptions = {
+        attempts: (options?.retryCount || 0) + 1, // BullMQ attempts = retries + 1 (initial run)
+        backoff: {
+          type: 'exponential',
+          delay: 1000,
+        },
+        removeOnComplete: true,
+        removeOnFail: false, // Keep failed jobs for inspection
+      };
+    
+      if (options?.timeout) {
+         // @ts-ignore
+        jobOptions.timeout = options.timeout; 
+      }
+    
+      await workflowQueue.add('execute-node', data, jobOptions);
 };

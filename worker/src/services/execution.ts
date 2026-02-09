@@ -6,6 +6,11 @@ interface NodeData {
   id: string;
   type: string;
   data: { label: string };
+  executionPolicy?: {
+    retryCount?: number;
+    timeout?: number;
+    errorStrategy?: 'FAIL' | 'CONTINUE';
+  };
 }
 
 interface EdgeData {
@@ -19,12 +24,13 @@ interface WorkflowDefinition {
   edges: EdgeData[];
 }
 
-export const executeNode = async (executionId: string, workflowVersionId: string, nodeId: string, input: any) => {
+export const executeNode = async (executionId: string, workflowVersionId: string, nodeId: string, input: any, isLastAttempt: boolean = false) => {
   console.log(`[Execution Service] Starting node execution: ${nodeId} (Execution: ${executionId})`);
+
+  let node: NodeData | undefined;
 
   try {
     // 1. Fetch Workflow Version (Definition)
-    // NOTE: In Priority 2, we will query WorkflowNode table directly.
     const version = await WorkflowVersion.findByPk(workflowVersionId);
     if (!version) {
       throw new Error(`Workflow Version ${workflowVersionId} not found`);
@@ -33,15 +39,12 @@ export const executeNode = async (executionId: string, workflowVersionId: string
     const definition = version.definition as WorkflowDefinition;
     const { nodes, edges } = definition;
 
-    const node = nodes.find((n) => n.id === nodeId);
+    node = nodes.find((n) => n.id === nodeId);
     if (!node) {
       throw new Error(`Node ${nodeId} not found in version ${workflowVersionId}`);
     }
 
     // 2. Create/Update Step Record (RUNNING)
-    // Upsert is safer in case of retries, but for now create new step log or update existing?
-    // User requirement: "Persist status".
-    // Let's create a new step entry for this attempt.
     const step = await WorkflowExecutionStep.create({
       executionId,
       nodeId: node.id,
@@ -53,13 +56,17 @@ export const executeNode = async (executionId: string, workflowVersionId: string
     // 3. Emit Event: node_running
     await publishEvent('workflow-events', {
       executionId,
-      type: 'step:start', // Keeping existing event name for frontend compatibility
+      type: 'step:start',
       data: { nodeId: node.id, status: 'RUNNING' }
     });
 
     // 4. EXECUTE LOGIC (Simulation)
     console.log(`[Execution Service] Executing logic for ${node.type}...`);
-    await new Promise(resolve => setTimeout(resolve, 800)); // Simulate work
+    
+    // Simulate work
+    await new Promise((resolve) => {
+        setTimeout(resolve, 800);
+    });
 
     // Mock Output
     const output = {
@@ -84,36 +91,87 @@ export const executeNode = async (executionId: string, workflowVersionId: string
     });
 
     // 7. Find Next Nodes & Enqueue
-    const outgoingEdges = edges.filter((e) => e.source === node.id);
+    const outgoingEdges = edges.filter((e) => e.source === node!.id);
     
     if (outgoingEdges.length === 0) {
-      console.log(`[Execution Service] Workflow End reached at node ${node.id}`);
-      // Check if any other nodes are running? 
-      // For now, if no next nodes, we might be done with this branch.
-      // Detecting strict "Workflow Completion" in a distributed system is harder.
-      // We can check if all steps are completed, but that requires a query.
-      // For this refactor, we focus on Node Execution.
+      console.log(`[Execution Service] Workflow End reached at node ${node!.id}`);
     }
 
     for (const edge of outgoingEdges) {
       const nextNode = nodes.find((n) => n.id === edge.target);
       if (nextNode) {
         console.log(`[Execution Service] Enqueuing next node: ${nextNode.id}`);
+        // Extract policy from Next Node definition
+        const policy = nextNode.executionPolicy;
+        
         await addNodeJob({
           executionId,
           workflowVersionId,
           nodeId: nextNode.id,
           input: output,
+        }, {
+             retryCount: policy?.retryCount,
+             timeout: policy?.timeout,
         });
       }
     }
 
   } catch (error: any) {
     console.error(`[Execution Service] Node ${nodeId} failed:`, error);
+    
+    const policy = node?.executionPolicy;
+    const errorStrategy = policy?.errorStrategy || 'FAIL';
 
-    // Update Step to FAILED
-    // We need to find the step we created. 
-    // Ideally we'd have the step ID, but we can query by executionId + nodeId + status=RUNNING
+    // Handle "CONTINUE" strategy ONLY if this is the last attempt
+    if (isLastAttempt && errorStrategy === 'CONTINUE') {
+         console.warn(`[Execution Service] Node ${nodeId} failed (Final Attempt). Strategy: CONTINUE. Proceeding...`);
+         
+         // Mark Step as FAILED (but we don't throw, allowing workflow to proceed)
+         const step = await WorkflowExecutionStep.findOne({
+            where: { executionId, nodeId, status: 'RUNNING' }
+          });
+          
+          if (step) {
+            await step.update({
+              status: 'FAILED',
+              completedAt: new Date(),
+              error: error.message,
+            });
+          }
+      
+          // Emit Event: node_failed (but continued)
+          await publishEvent('workflow-events', {
+            executionId,
+            type: 'execution:failed', 
+            data: { nodeId, status: 'FAILED', error: error.message, continued: true }
+          });
+
+          // Enqueue Next Nodes (CONTINUE flow)
+           const version = await WorkflowVersion.findByPk(workflowVersionId);
+           if (version) {
+               const definition = version.definition as WorkflowDefinition;
+               const nextNodes = definition.edges
+                   .filter(e => e.source === nodeId)
+                   .map(e => definition.nodes.find(n => n.id === e.target))
+                   .filter(n => !!n) as NodeData[];
+
+               for (const nextNode of nextNodes) {
+                   console.log(`[Execution Service] Enqueuing next node (after CONTINUE): ${nextNode.id}`);
+                   await addNodeJob({
+                       executionId,
+                       workflowVersionId,
+                       nodeId: nextNode.id,
+                       input: { error: error.message, status: 'FAILED' }, // Pass error as input?
+                   }, {
+                       retryCount: nextNode.executionPolicy?.retryCount,
+                       timeout: nextNode.executionPolicy?.timeout,
+                   });
+               }
+           }
+           return; // Return successfully so job is marked completed
+    }
+
+    // Default Failure Logic (FAIL strategy or not last attempt)
     const step = await WorkflowExecutionStep.findOne({
       where: { executionId, nodeId, status: 'RUNNING' }
     });
@@ -129,10 +187,7 @@ export const executeNode = async (executionId: string, workflowVersionId: string
     // Emit Event: node_failed
     await publishEvent('workflow-events', {
       executionId,
-      type: 'execution:failed', // Frontend might treat this as full failure?
-      // Actually, let's keep it node-specific if possible, or fail the workflow?
-      // User says: "Node failure must NOT reset the entire workflow."
-      // So we emit a node failure event.
+      type: 'execution:failed', 
       data: { nodeId, status: 'FAILED', error: error.message }
     });
     

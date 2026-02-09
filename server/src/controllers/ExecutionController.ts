@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { workflowQueue, addNodeJob } from '../services/queue';
 import { Workflow, WorkflowVersion, WorkflowExecution, sequelize } from '../models';
+import { Op } from 'sequelize';
 
 export const triggerExecution = async (req: Request, res: Response) => {
   const t = await sequelize.transaction();
@@ -17,6 +18,28 @@ export const triggerExecution = async (req: Request, res: Response) => {
     if (!workflow || !workflow.activeVersion) {
       await t.rollback();
       res.status(404).json({ error: 'Workflow not found or has no active version' });
+      return;
+    }
+
+    // 1.5 Enforce Singleton Execution
+    // Check if there is already a RUNNING or PENDING execution for this version
+    const existingExecution = await WorkflowExecution.findOne({
+      where: {
+        workflowVersionId: workflow.activeVersion.id,
+        status: {
+          [Op.or]: ['RUNNING', 'PENDING'],
+        },
+      },
+      transaction: t,
+    });
+
+    if (existingExecution) {
+      await t.rollback();
+      res.status(409).json({ 
+        error: 'Concurrent execution limit reached', 
+        message: 'An execution is already running for this workflow version.',
+        executionId: existingExecution.id 
+      });
       return;
     }
 
@@ -44,6 +67,9 @@ export const triggerExecution = async (req: Request, res: Response) => {
       workflowVersionId: execution.workflowVersionId,
       nodeId: startNode.id,
       input: execution.context,
+    }, {
+      retryCount: startNode.executionPolicy?.retryCount,
+      timeout: startNode.executionPolicy?.timeout,
     });
     console.log(`[Queue] Added start node ${startNode.id} for execution ${execution.id}`);
 

@@ -6,14 +6,12 @@ import WorkflowCanvas from '@/components/workflow/canvas/WorkflowCanvas';
 import InspectorPanel from '@/components/workflow/inspector/InspectorPanel';
 import ExecutionLogsPanel from '@/components/workflow/panels/ExecutionLogsPanel';
 import ExecutionHistoryPanel from '@/components/workflow/panels/ExecutionHistoryPanel';
-import { ArrowLeft, Play, Save, UploadCloud } from 'lucide-react';
-import Link from 'next/link';
+import Header from '@/components/workflow/Header';
+import Modal from '@/components/ui/Modal'; // Import the new Modal
 import { useAppDispatch, useAppSelector } from '@/lib/store/hooks';
 import { startExecution } from '@/lib/store/slices/executionSlice';
-import { toggleInspector } from '@/lib/store/slices/uiSlice'; // Import toggle action
-
+import { toggleInspector } from '@/lib/store/slices/uiSlice';
 import { ReactFlowProvider } from 'reactflow';
-import Header from '@/components/workflow/Header';
 
 export default function EditorPage({ params }: { params: Promise<{ workflowId: string }> }) {
   const { workflowId } = React.use(params);
@@ -26,10 +24,14 @@ export default function EditorPage({ params }: { params: Promise<{ workflowId: s
   const [isLocked, setIsLocked] = React.useState(false);
   const [showControls, setShowControls] = React.useState(true);
 
+  // Modal State
+  const [modalOpen, setModalOpen] = React.useState(false);
+  const [modalMessage, setModalMessage] = React.useState('');
+  const [modalTitle, setModalTitle] = React.useState('Notification');
+
   const handleRun = async () => {
     try {
       setIsRunning(true);
-      // Retrieve token from localStorage (or Redux auth slice if persisted)
       const token = localStorage.getItem('token'); 
       
       const response = await fetch(`http://localhost:3001/api/executions/${workflowId}/trigger`, {
@@ -42,19 +44,28 @@ export default function EditorPage({ params }: { params: Promise<{ workflowId: s
       });
 
       if (!response.ok) {
-        throw new Error('Failed to trigger execution');
+        let errorMessage = 'Failed to trigger execution';
+        try {
+            const errorData = await response.json();
+            errorMessage = errorData.message || errorData.error || errorMessage;
+        } catch (e) {
+            // If response is not JSON (e.g., 500 HTML page), keep default message
+            console.warn('Non-JSON error response from server');
+        }
+        throw new Error(errorMessage);
       }
 
       const result = await response.json();
       console.log('Execution triggered:', result);
       
-      // Dispatch startExecution which effectively "selects" this execution for viewing
-      // The socket in WorkflowCanvas will pick up the ID and join the room
       dispatch(startExecution(result.executionId));
-
-    } catch (error) {
+      
+      // Optional: Show success message? For now, we see Logs.
+    } catch (error: any) {
       console.error('Error running workflow:', error);
-      alert('Failed to start workflow execution');
+      setModalTitle('Execution Failed');
+      setModalMessage(error.message || 'Failed to start workflow execution');
+      setModalOpen(true);
     } finally {
       setIsRunning(false);
     }
@@ -102,6 +113,16 @@ export default function EditorPage({ params }: { params: Promise<{ workflowId: s
         
         <InspectorPanel />
       </div>
+
+      {/* Alert Modal */}
+      <Modal 
+        isOpen={modalOpen} 
+        onClose={() => setModalOpen(false)} 
+        title={modalTitle}
+      >
+        <p>{modalMessage}</p>
+      </Modal>
+
     </div>
     </ReactFlowProvider>
   );
