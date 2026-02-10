@@ -21,6 +21,7 @@ export const requireRole = (allowedRoles: UserRole[]) => {
   };
 };
 
-export const canExecute = requireRole(['ADMIN', 'EDITOR', 'EXECUTOR']);
-export const canEdit = requireRole(['ADMIN', 'EDITOR']);
+export const canExecute = requireRole(['EDITOR', 'EXECUTOR']);
+export const canEdit = requireRole(['EDITOR']);
+export const canView = requireRole(['ADMIN', 'EDITOR', 'EXECUTOR', 'VIEWER']);
 export const isAdmin = requireRole(['ADMIN']);

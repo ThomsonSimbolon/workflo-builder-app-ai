@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -11,16 +12,16 @@ interface ModalProps {
 const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop with blur effect */}
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center">
+      {/* Backdrop with blur effect - covers entire viewport including sidebar */}
       <div 
-        className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm transition-all"
+        className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm transition-all"
         onClick={onClose}
       />
       
       {/* Modal Content */}
-      <div className="relative z-10 w-full max-w-md scale-100 transform rounded-xl border border-white/10 bg-slate-900 p-6 shadow-2xl transition-all">
+      <div className="relative z-10 w-full max-w-md scale-100 transform rounded-xl border border-white/10 bg-slate-900 p-6 shadow-2xl transition-all mx-4">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-semibold text-slate-100">
             {title || 'Notification'}
@@ -36,17 +37,9 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
         <div className="text-slate-300">
           {children}
         </div>
-
-        <div className="mt-6 flex justify-end">
-          <button
-            onClick={onClose}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 transition-colors"
-          >
-            Close
-          </button>
-        </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

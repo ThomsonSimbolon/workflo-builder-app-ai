@@ -9,7 +9,8 @@ import {
   Shield, 
   Activity,
   LogOut,
-  Layers
+  Layers,
+  LucideIcon
 } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { AppDispatch } from '@/lib/store/store';
@@ -43,24 +44,24 @@ export function AdminSidebar() {
                 group: 'Overview',
                 items: [
                     { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
-                    { href: '/admin/realtime', label: 'Real-time', icon: Activity, disabled: true },
+                    { href: '/admin/realtime', label: 'Real-time', icon: Activity },
                 ]
             },
             {
                 group: 'Management',
                 items: [
                     { href: '/admin/users', label: 'Users & Roles', icon: Users },
-                    { href: '/admin/workflows', label: 'Workflows', icon: Layers, disabled: true },
+                    { href: '/admin/workflows', label: 'Workflows', icon: Layers },
                 ]
             },
             {
                 group: 'System',
                 items: [
-                    { href: '/admin/audit', label: 'Audit Logs', icon: Shield },
+                    { href: '/admin/audit-logs', label: 'Audit Logs', icon: Shield },
                     { href: '/admin/settings', label: 'Settings', icon: Settings },
                 ]
             }
-        ].map((section, idx) => (
+        ].map((section: { group: string; items: { href: string; label: string; icon: LucideIcon; disabled?: boolean }[] }, idx) => (
             <div key={idx}>
                 <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3 px-2">
                     {section.group}

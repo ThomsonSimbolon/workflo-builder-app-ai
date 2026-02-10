@@ -26,7 +26,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   // user data is still retrieved for UI components
   
   return (
-    <div className="flex min-h-screen bg-slate-950 text-slate-50 relative">
+    <div className="flex h-screen overflow-hidden bg-slate-950 text-slate-50 relative">
        {/* Mobile Backdrop */}
        {isSidebarOpen && (
          <div 
@@ -36,17 +36,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
        )}
 
        {/* Sidebar Wrapper */}
-       <div className={`fixed inset-y-0 left-0 z-50 w-64 border-r border-white/5 bg-slate-950 transition-all duration-300 md:relative md:border-r-0 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:w-0 md:overflow-hidden md:translate-x-0'}`}>
+       <div className={`fixed inset-y-0 left-0 z-50 w-64 border-r border-white/5 bg-slate-950 transition-all duration-300 md:static md:h-full md:border-r-0 overflow-hidden ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:w-0 md:translate-x-0'}`}>
           <AdminSidebar />
        </div>
        
        {/* Main Content Area */}
-       <div className="flex-1 flex flex-col min-h-screen relative w-full overflow-x-hidden">
+       <div className="flex-1 flex flex-col h-full overflow-hidden relative w-full">
          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-blue-900/10 via-slate-950 to-slate-950 pointer-events-none fixed" />
          
          <AdminHeader onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} />
          
-         <main className="flex-1 p-4 md:p-6 lg:p-8 relative z-10">
+         <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 relative z-10">
            {children}
          </main>
        </div>

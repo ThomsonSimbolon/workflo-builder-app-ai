@@ -8,6 +8,7 @@ import { sequelize } from './models';
 import authRoutes from './routes/authRoutes';
 import workflowRoutes from './routes/workflowRoutes';
 import executionRoutes from './routes/executionRoutes';
+import adminRoutes from './routes/adminRoutes';
 
 import { createServer } from 'http';
 import { initSocket } from './websocket/socket';
@@ -31,9 +32,19 @@ app.get('/health', (req, res) => {
 });
 
 // Routes
+console.log('Registering Routes...');
 app.use('/api/auth', authRoutes);
 app.use('/api/workflows', workflowRoutes);
 app.use('/api/executions', executionRoutes);
+app.get('/api/test-json', (req, res) => {
+    console.log('GET /api/test-json hit');
+    res.json({ message: 'JSON working' });
+});
+app.use('/api/admin', (req, res, next) => {
+    console.log(`Admin Route Hit: ${req.method} ${req.url}`);
+    next();
+}, adminRoutes);
+console.log('Routes Registered');
 
 // Error Handling Middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {

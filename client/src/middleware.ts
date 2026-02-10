@@ -22,6 +22,7 @@ export function middleware(request: NextRequest) {
   const isAuthPage = request.nextUrl.pathname.startsWith('/auth');
   const isDashboardPage = request.nextUrl.pathname.startsWith('/dashboard');
   const isAdminPage = request.nextUrl.pathname.startsWith('/admin');
+  const isEditorPage = request.nextUrl.pathname.startsWith('/editor');
 
   // If user has token (is logged in)
   if (token) {
@@ -50,12 +51,17 @@ export function middleware(request: NextRequest) {
          return NextResponse.redirect(new URL('/dashboard', request.url));
       }
 
+      // Redirect VIEWER accessing /editor to /dashboard
+      if (isEditorPage && role === 'VIEWER') {
+        return NextResponse.redirect(new URL('/dashboard', request.url));
+      }
+
     }
   } else {
     // If user is NOT logged in
     
-    // If trying to access protected pages (dashboard, admin), redirect to login
-    if (isDashboardPage || isAdminPage) {
+    // If trying to access protected pages (dashboard, admin, editor), redirect to login
+    if (isDashboardPage || isAdminPage || isEditorPage) {
       return NextResponse.redirect(new URL('/auth/login', request.url));
     }
   }
@@ -64,5 +70,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/admin/:path*', '/auth/:path*'],
+  matcher: ['/dashboard/:path*', '/admin/:path*', '/auth/:path*', '/editor/:path*'],
 };

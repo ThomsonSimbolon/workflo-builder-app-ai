@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { Logo } from '@/components/ui/Logo';
+import { getDefaultRouteForRole } from '@/lib/routes';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -33,11 +34,7 @@ export default function LoginPage() {
     const result = await dispatch(loginUser(formData));
     if (loginUser.fulfilled.match(result)) {
       const user = result.payload.user;
-      if (user.role === 'ADMIN') {
-        router.replace('/admin');
-      } else {
-        router.replace('/dashboard');
-      }
+      router.replace(getDefaultRouteForRole(user.role));
     }
   };
 

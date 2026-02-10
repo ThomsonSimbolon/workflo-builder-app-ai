@@ -42,4 +42,9 @@ export interface Workflow {
   currentVersion?: WorkflowVersion; // The version currently being edited/viewed
   createdAt: string;
   updatedAt: string;
+  // Admin fields
+  executionsCount?: number;
+  lastExecutedAt?: string;
+  owner?: { id: string; name: string; email: string };
+  activeVersion?: { versionNumber: number; status: WorkflowStatus };
 }

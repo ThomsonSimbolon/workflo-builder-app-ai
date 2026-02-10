@@ -1,73 +1,97 @@
 'use client';
 
+import Link from 'next/link';
 import { Card } from '@/components/ui/Card';
 import { KPICard } from '@/components/admin/KPICard';
 import { DashboardCharts } from '@/components/admin/DashboardCharts';
 import { Shield, Activity, Users, Zap, Clock, Server } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AdminService } from '@/services/admin';
 
-const KPI_DATA = [
+export default function AdminPage() {
+  const [stats, setStats] = useState<any>(null);
+  const [health, setHealth] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const [statsData, healthData] = await Promise.all([
+            AdminService.getDashboardStats(),
+            AdminService.getSystemHealth()
+        ]);
+        setStats(statsData);
+        setHealth(healthData);
+      } catch (err: any) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  if (loading) {
+      return <div className="p-8 text-center text-slate-400">Loading dashboard...</div>;
+  }
+
+  if (error) {
+      return <div className="p-8 text-center text-red-400">Error: {error}</div>;
+  }
+
+  const KPI_DATA = [
     { 
         title: 'Active Users', 
-        value: '2,834', 
-        change: 12.5, 
+        value: stats?.usersCount?.toLocaleString() || '0', 
+        change: 0, // Delta not implemented yet
         trend: 'up' as const,
         label: 'users',
-        data: [
-            { value: 100 }, { value: 120 }, { value: 115 }, { value: 130 }, { value: 145 }, { value: 140 }, { value: 155 }
-        ]
+        data: [] // Sparkline data not implemented yet
     },
     { 
         title: 'Total Workflows', 
-        value: '1,043', 
-        change: 5.2, 
+        value: stats?.workflowsCount?.toLocaleString() || '0', 
+        change: 0, 
         trend: 'up' as const,
         label: 'workflows',
-        data: [
-            { value: 40 }, { value: 45 }, { value: 55 }, { value: 50 }, { value: 60 }, { value: 65 }, { value: 70 }
-        ]
+        data: [] 
     },
     { 
         title: 'Executions (24h)', 
-        value: '14.2k', 
-        change: -2.4, 
-        trend: 'down' as const,
+        value: stats?.executionsCount24h?.toLocaleString() || '0', 
+        change: 0, 
+        trend: 'up' as const,
         label: 'executions',
-        data: [
-            { value: 800 }, { value: 750 }, { value: 700 }, { value: 650 }, { value: 600 }, { value: 550 }, { value: 620 }
-        ]
+        data: [] 
     },
     { 
         title: 'Success Rate', 
-        value: '99.8%', 
-        change: 0.1, 
+        value: `${stats?.successRate || 0}%`, 
+        change: 0, 
         trend: 'up' as const,
         label: 'success',
-        data: [
-            { value: 98 }, { value: 98.5 }, { value: 99 }, { value: 99.2 }, { value: 99.5 }, { value: 99.7 }, { value: 99.8 }
-        ]
+        data: [] 
     },
     { 
       title: 'Avg. Latency', 
-      value: '45ms', 
-      change: -15, 
-      trend: 'up' as const, // 'up' trend (green) because lower latency is good, but value change is negative.
-                             // Actually user implementation of KPICard uses isUp for color. -15 is down.
-                             // Let's treat -15 as GOOD (green).
-                             // If I pass 'up', it's green. So let's pass 'up' to indicate improvement.
+      value: `${stats?.avgLatencyMs || 0}ms`, 
+      change: 0, 
+      trend: 'down' as const,
       label: 'latency',
-      data: [{ value: 60 }, { value: 55 }, { value: 58 }, { value: 50 }, { value: 48 }, { value: 46 }, { value: 45 }]
+      data: []
     },
     { 
-      title: 'Server Load', 
-      value: '34%', 
-      change: 2.1, 
-      trend: 'down' as const, // increased load is 'bad' (red)
-      label: 'load',
-      data: [{ value: 20 }, { value: 25 }, { value: 22 }, { value: 30 }, { value: 28 }, { value: 32 }, { value: 34 }]
+      title: 'Active Nodes', 
+      value: `${stats?.activeNodes || 0}`, 
+      change: 0, 
+      trend: 'up' as const,
+      label: 'nodes',
+      data: []
     }
-];
+  ];
 
-export default function AdminPage() {
   return (
     <div className="space-y-6 max-w-[1600px] mx-auto">
       {/* 1. Header Section */}
@@ -85,7 +109,7 @@ export default function AdminPage() {
               System Operational
            </span>
            <span className="text-xs text-slate-500 font-mono">
-              v2.1.0-build.452
+              Live
            </span>
         </div>
       </div>
@@ -106,34 +130,37 @@ export default function AdminPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
          <Card className="lg:col-span-2 p-0 overflow-hidden bg-slate-900/50 border-white/5 backdrop-blur-sm">
             <div className="p-4 border-b border-white/5 flex items-center justify-between">
-               <h3 className="font-bold text-slate-200">System Logs</h3>
-               <button className="text-xs text-blue-400 hover:text-blue-300">View All</button>
+               <h3 className="font-bold text-slate-200">Recent Audit Logs</h3>
+                <Link href="/admin/audit-logs" className="text-xs text-blue-400 hover:text-blue-300 transition-colors">View All →</Link>
             </div>
             <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left">
                     <thead className="text-xs text-slate-500 uppercase bg-slate-950/50">
                         <tr>
                             <th className="px-4 py-3 font-medium">Timestamp</th>
-                            <th className="px-4 py-3 font-medium">Level</th>
-                            <th className="px-4 py-3 font-medium">Service</th>
-                            <th className="px-4 py-3 font-medium">Message</th>
+                            <th className="px-4 py-3 font-medium">Actor</th>
+                            <th className="px-4 py-3 font-medium">Action</th>
+                            <th className="px-4 py-3 font-medium">Entity</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5">
-                        {[
-                            { time: '10:42:05', level: 'INFO', service: 'Worker', msg: 'Job #49302 completed successfully', color: 'text-green-400' },
-                            { time: '10:41:58', level: 'WARN', service: 'API', msg: 'Rate limit threshold reached for IP 192.168.x.x', color: 'text-yellow-400' },
-                            { time: '10:41:45', level: 'INFO', service: 'Auth', msg: 'User admin@example.com logged in', color: 'text-blue-400' },
-                            { time: '10:40:12', level: 'ERROR', service: 'Database', msg: 'Connection pool exhausted (transient)', color: 'text-red-400' },
-                            { time: '10:39:55', level: 'INFO', service: 'Worker', msg: 'Job #49301 queued', color: 'text-blue-400' },
-                        ].map((log, i) => (
+                        {stats?.recentLogs?.map((log: any, i: number) => (
                             <tr key={i} className="hover:bg-white/5 transition-colors">
-                                <td className="px-4 py-2 font-mono text-xs text-slate-500">{log.time}</td>
-                                <td className={`px-4 py-2 text-xs font-bold ${log.color}`}>{log.level}</td>
-                                <td className="px-4 py-2 text-slate-300">{log.service}</td>
-                                <td className="px-4 py-2 text-slate-400 truncate max-w-xs">{log.msg}</td>
+                                <td className="px-4 py-2 font-mono text-xs text-slate-500">
+                                    {new Date(log.createdAt).toLocaleTimeString()}
+                                </td>
+                                <td className="px-4 py-2 text-xs font-medium text-slate-300">
+                                    {log.actor?.name || 'System'}
+                                </td>
+                                <td className="px-4 py-2 text-slate-300">{log.action}</td>
+                                <td className="px-4 py-2 text-slate-400 truncate max-w-xs">{log.entityType} #{log.entityId}</td>
                             </tr>
                         ))}
+                        {(!stats?.recentLogs || stats.recentLogs.length === 0) && (
+                            <tr>
+                                <td colSpan={4} className="px-4 py-8 text-center text-slate-500">No recent logs</td>
+                            </tr>
+                        )}
                     </tbody>
                 </table>
             </div>
@@ -141,20 +168,17 @@ export default function AdminPage() {
 
          <Card className="p-0 overflow-hidden bg-slate-900/50 border-white/5 backdrop-blur-sm">
              <div className="p-4 border-b border-white/5">
-               <h3 className="font-bold text-slate-200">Active Nodes</h3>
+               <h3 className="font-bold text-slate-200">System Health</h3>
             </div>
             <div className="p-4 space-y-4">
-               {[
-                   { name: 'API Gateway', status: 'Healthy', latency: '45ms', icon: Server },
-                   { name: 'Worker Cluster 1', status: 'Busy', latency: '120ms', icon: Activity },
-                   { name: 'Worker Cluster 2', status: 'Healthy', latency: '55ms', icon: Activity },
-                   { name: 'Redis Cache', status: 'Healthy', latency: '5ms', icon: Zap },
-                   { name: 'MySQL Primary', status: 'Healthy', latency: '12ms', icon: Server },
-               ].map((node, i) => (
+               {health?.services?.map((node: any, i: number) => (
                    <div key={i} className="flex items-center justify-between">
                        <div className="flex items-center gap-3">
                            <div className="p-2 rounded bg-slate-800 text-slate-400">
-                               <node.icon className="w-4 h-4" />
+                               {node.type === 'Database' ? <Server className="w-4 h-4" /> :
+                                node.type === 'Cache' ? <Zap className="w-4 h-4" /> :
+                                node.type === 'Worker' ? <Activity className="w-4 h-4" /> :
+                                <Server className="w-4 h-4" />}
                            </div>
                            <div>
                                <div className="text-sm font-medium text-slate-200">{node.name}</div>

@@ -1,0 +1,143 @@
+'use client';
+
+import { useEffect } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useDispatch, useSelector } from 'react-redux';
+import Link from 'next/link';
+import { ArrowLeft, Clock, Lock, AlertCircle, CheckCircle2, XCircle, Timer } from 'lucide-react';
+import { fetchExecutions } from '@/lib/store/slices/executionSlice';
+import { RootState, AppDispatch } from '@/lib/store/store';
+
+function formatTimeAgo(dateString: string) {
+  const date = new Date(dateString);
+  const now = new Date();
+  const seconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+  if (seconds < 60) return 'just now';
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
+export default function ExecutionHistoryPage() {
+  const params = useParams();
+  const router = useRouter();
+  const workflowId = params.id as string;
+  const dispatch = useDispatch<AppDispatch>();
+  const { history } = useSelector((state: RootState) => state.execution);
+
+  useEffect(() => {
+    if (workflowId) {
+      dispatch(fetchExecutions(workflowId));
+    }
+  }, [dispatch, workflowId]);
+
+  return (
+    <div className="min-h-screen bg-slate-950 p-8 text-slate-200">
+      <div className="mx-auto max-w-5xl">
+        {/* Header */}
+        <header className="mb-8">
+          <Link
+            href="/dashboard"
+            className="mb-4 inline-flex items-center gap-2 text-sm text-slate-400 transition-colors hover:text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Dashboard
+          </Link>
+          <div className="flex items-center justify-between">
+            <div>
+              <h1 className="text-2xl font-bold text-white">Execution History</h1>
+              <p className="text-slate-400">Monitor workflow execution logs and status</p>
+            </div>
+            <div className="flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800/50 px-3 py-1 text-sm font-medium text-slate-400">
+              <Lock className="h-3 w-3" /> View Only
+            </div>
+          </div>
+        </header>
+
+        {/* Content */}
+        <div className="rounded-xl border border-white/5 bg-slate-900/50 backdrop-blur-sm">
+          {history.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800/50 text-slate-500">
+                <Clock className="h-6 w-6" />
+              </div>
+              <h3 className="mt-4 text-lg font-medium text-white">No executions found</h3>
+              <p className="mt-1 text-sm text-slate-500">
+                This workflow has not been executed yet.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-white/5 bg-slate-900/50 text-slate-400">
+                    <th className="px-6 py-3 font-medium">Status</th>
+                    <th className="px-6 py-3 font-medium">Started</th>
+                    <th className="px-6 py-3 font-medium">Trigger</th>
+                    <th className="px-6 py-3 font-medium">Duration</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {history.map((execution) => (
+                    <tr key={execution.id} className="group hover:bg-white/[0.02]">
+                      <td className="px-6 py-4">
+                        <StatusBadge status={execution.status} />
+                      </td>
+                      <td className="px-6 py-4 text-slate-300">
+                        {new Date(execution.createdAt).toLocaleString()}
+                        <div className="text-xs text-slate-500">
+                          {formatTimeAgo(execution.createdAt)}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 text-slate-300">
+                        <span className="inline-flex items-center rounded-md bg-slate-800 px-2 py-1 text-xs font-medium text-slate-300">
+                          {execution.triggerType || 'Manual'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-slate-500 font-mono">
+                         {/* Duration placeholders if not available in history object yet */}
+                         --
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+function StatusBadge({ status }: { status: string }) {
+  const styles = {
+    COMPLETED: 'bg-green-500/10 text-green-400 border-green-500/20',
+    FAILED: 'bg-red-500/10 text-red-400 border-red-500/20',
+    RUNNING: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+    IDLE: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
+  };
+
+  const icons = {
+    COMPLETED: <CheckCircle2 className="h-3 w-3" />,
+    FAILED: <XCircle className="h-3 w-3" />,
+    RUNNING: <Timer className="h-3 w-3 animate-pulse" />,
+    IDLE: <Clock className="h-3 w-3" />,
+  };
+
+  const normalizedStatus = status?.toUpperCase() || 'IDLE';
+  const style = styles[normalizedStatus as keyof typeof styles] || styles.IDLE;
+  const icon = icons[normalizedStatus as keyof typeof icons] || icons.IDLE;
+
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${style}`}>
+      {icon}
+      {normalizedStatus}
+    </span>
+  );
+}

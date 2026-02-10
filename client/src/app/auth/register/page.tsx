@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
 import { Logo } from '@/components/ui/Logo';
+import { getDefaultRouteForRole } from '@/lib/routes';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -48,7 +49,8 @@ export default function RegisterPage() {
     const result = await dispatch(registerUser(registerData));
     
     if (registerUser.fulfilled.match(result)) {
-      router.push('/app');
+      const user = result.payload.user;
+      router.replace(getDefaultRouteForRole(user.role));
     }
   };
 
