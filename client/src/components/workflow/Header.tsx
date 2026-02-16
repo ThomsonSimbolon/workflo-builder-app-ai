@@ -82,6 +82,14 @@ export default function Header({
   const { currentVersion } = useAppSelector((state) => state.workflow);
   const { user } = useAppSelector((state) => state.auth);
 
+  // Auto-update "Last saved X ago" every 30s
+  const [, setTimeTick] = React.useState(0);
+  React.useEffect(() => {
+    if (!lastSavedAt) return;
+    const interval = setInterval(() => setTimeTick((t) => t + 1), 30000);
+    return () => clearInterval(interval);
+  }, [lastSavedAt]);
+
   // Use real version from Redux
   const versionLabel = currentVersion 
     ? `v${currentVersion.versionNumber} (${currentVersion.status})`

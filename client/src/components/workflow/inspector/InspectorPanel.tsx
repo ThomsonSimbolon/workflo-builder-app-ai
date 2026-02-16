@@ -29,6 +29,9 @@ export default function InspectorPanel() {
   // Local state for form fields to avoid excessive re-renders on every keystroke
   const [label, setLabel] = useState('');
   const [description, setDescription] = useState('');
+  const [timeout, setTimeout] = useState(30000);
+  const [retries, setRetries] = useState(3);
+  const [errorStrategy, setErrorStrategy] = useState<'fail' | 'continue'>('fail');
 
   const selectedNode = selectedNodeId ? getNode(selectedNodeId) : null;
 
@@ -36,6 +39,9 @@ export default function InspectorPanel() {
     if (selectedNode) {
         setLabel(selectedNode.data.label || '');
         setDescription(selectedNode.data.description || '');
+        setTimeout(selectedNode.data.timeout ?? 30000);
+        setRetries(selectedNode.data.retries ?? 3);
+        setErrorStrategy(selectedNode.data.errorStrategy || 'fail');
     }
   }, [selectedNodeId, selectedNode]);
 
@@ -186,7 +192,9 @@ export default function InspectorPanel() {
                                         type="number" 
                                         className="w-full rounded bg-slate-800 border border-white/10 p-2 text-sm text-slate-200 focus:border-blue-500 outline-none"
                                         placeholder="30000"
-                                        defaultValue={30000}
+                                        value={timeout}
+                                        onChange={(e) => setTimeout(Number(e.target.value))}
+                                        onBlur={() => handleUpdate('timeout', timeout)}
                                     />
                                 </div>
                                 <div className="flex flex-col gap-2">
@@ -195,7 +203,9 @@ export default function InspectorPanel() {
                                         type="number" 
                                         className="w-full rounded bg-slate-800 border border-white/10 p-2 text-sm text-slate-200 focus:border-blue-500 outline-none"
                                         placeholder="0"
-                                        defaultValue={3}
+                                        value={retries}
+                                        onChange={(e) => setRetries(Number(e.target.value))}
+                                        onBlur={() => handleUpdate('retries', retries)}
                                     />
                                 </div>
                             </div>
@@ -211,14 +221,26 @@ export default function InspectorPanel() {
                         </h3>
                          <div className="flex flex-col gap-3">
                             <label className="flex items-center gap-3 p-3 rounded-md border border-white/10 bg-slate-800/50 cursor-pointer hover:bg-slate-800 transition-colors">
-                                <input type="radio" name="error-strategy" className="accent-blue-500" defaultChecked />
+                                <input 
+                                  type="radio" 
+                                  name="error-strategy" 
+                                  className="accent-blue-500" 
+                                  checked={errorStrategy === 'fail'}
+                                  onChange={() => { setErrorStrategy('fail'); handleUpdate('errorStrategy', 'fail'); }}
+                                />
                                 <div>
                                     <div className="text-sm font-medium text-slate-200">Fail Workflow</div>
                                     <div className="text-xs text-slate-500">Stop execution immediately</div>
                                 </div>
                             </label>
                             <label className="flex items-center gap-3 p-3 rounded-md border border-white/10 bg-slate-800/50 cursor-pointer hover:bg-slate-800 transition-colors">
-                                <input type="radio" name="error-strategy" className="accent-blue-500" />
+                                <input 
+                                  type="radio" 
+                                  name="error-strategy" 
+                                  className="accent-blue-500" 
+                                  checked={errorStrategy === 'continue'}
+                                  onChange={() => { setErrorStrategy('continue'); handleUpdate('errorStrategy', 'continue'); }}
+                                />
                                 <div>
                                     <div className="text-sm font-medium text-slate-200">Continue on Error</div>
                                     <div className="text-xs text-slate-500">Ignore and proceed to next node</div>
@@ -230,31 +252,71 @@ export default function InspectorPanel() {
             )}
 
             {/* ADVANCED TAB */}
-            {activeTab === 'advanced' && (
+            {activeTab === 'advanced' && selectedNode && (
                 <div className="flex flex-col gap-6">
                     <div>
                         <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Input Schema</h3>
                         <div className="bg-slate-950 p-3 rounded-md border border-white/10 font-mono text-xs text-emerald-400 overflow-x-auto">
-                            <pre>{JSON.stringify({
-                                "type": "object",
-                                "properties": {
-                                    "url": { "type": "string" },
-                                    "method": { "enum": ["GET", "POST"] }
-                                }
-                            }, null, 2)}</pre>
+                            <pre>{JSON.stringify(
+                              selectedNode.type === 'trigger' ? {
+                                type: 'object',
+                                properties: {
+                                  url: { type: 'string', description: 'Webhook endpoint URL' },
+                                  method: { enum: ['GET', 'POST', 'PUT', 'DELETE'] },
+                                  headers: { type: 'object' },
+                                },
+                              } : selectedNode.type === 'condition' ? {
+                                type: 'object', 
+                                properties: {
+                                  field: { type: 'string', description: 'Field to evaluate' },
+                                  operator: { enum: ['equals', 'not_equals', 'gt', 'lt', 'contains'] },
+                                  value: { type: 'any', description: 'Value to compare against' },
+                                },
+                              } : {
+                                type: 'object',
+                                properties: {
+                                  url: { type: 'string' },
+                                  method: { enum: ['GET', 'POST'] },
+                                  body: { type: 'object' },
+                                  headers: { type: 'object' },
+                                },
+                              }, null, 2)}</pre>
                         </div>
                     </div>
 
                      <div>
                         <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Output Schema</h3>
                         <div className="bg-slate-950 p-3 rounded-md border border-white/10 font-mono text-xs text-blue-400 overflow-x-auto">
-                            <pre>{JSON.stringify({
-                                "type": "object",
-                                "properties": {
-                                    "status": { "type": "number" },
-                                    "data": { "type": "any" }
-                                }
-                            }, null, 2)}</pre>
+                            <pre>{JSON.stringify(
+                              selectedNode.type === 'trigger' ? {
+                                type: 'object',
+                                properties: {
+                                  body: { type: 'any', description: 'Request body payload' },
+                                  headers: { type: 'object' },
+                                  query: { type: 'object' },
+                                },
+                              } : selectedNode.type === 'condition' ? {
+                                type: 'object',
+                                properties: {
+                                  result: { type: 'boolean', description: 'Evaluation result' },
+                                  matchedBranch: { type: 'string', enum: ['true', 'false'] },
+                                },
+                              } : {
+                                type: 'object',
+                                properties: {
+                                  status: { type: 'number' },
+                                  data: { type: 'any' },
+                                  headers: { type: 'object' },
+                                },
+                              }, null, 2)}</pre>
+                        </div>
+                    </div>
+
+                    {/* Node Metadata */}
+                    <div>
+                        <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Node Data</h3>
+                        <div className="bg-slate-950 p-3 rounded-md border border-white/10 font-mono text-xs text-yellow-400 overflow-x-auto">
+                            <pre>{JSON.stringify(selectedNode.data, null, 2)}</pre>
                         </div>
                     </div>
                 </div>

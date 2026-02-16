@@ -12,7 +12,7 @@ import Modal from '@/components/ui/Modal';
 import { useAppDispatch, useAppSelector } from '@/lib/store/hooks';
 import { startExecution } from '@/lib/store/slices/executionSlice';
 import { setWorkflow, setCurrentVersion } from '@/lib/store/slices/workflowSlice';
-import { toggleInspector } from '@/lib/store/slices/uiSlice';
+import { toggleInspector, addToast } from '@/lib/store/slices/uiSlice';
 import { ReactFlowProvider, useReactFlow } from 'reactflow';
 
 function EditorContent({ workflowId }: { workflowId: string }) {
@@ -32,11 +32,6 @@ function EditorContent({ workflowId }: { workflowId: string }) {
   // Tick forces re-render so canUndo/canRedo update
   const [, setTick] = React.useState(0);
   const forceUpdate = () => setTick((t) => t + 1);
-
-  // Modal State
-  const [modalOpen, setModalOpen] = React.useState(false);
-  const [modalMessage, setModalMessage] = React.useState('');
-  const [modalTitle, setModalTitle] = React.useState('Notification');
 
   // Create Modal for /editor/new
   const [showCreateModal, setShowCreateModal] = React.useState(workflowId === 'new');
@@ -157,9 +152,11 @@ function EditorContent({ workflowId }: { workflowId: string }) {
       }
 
       const result = await res.json();
-      setModalTitle('Saved');
-      setModalMessage('Workflow saved successfully!');
-      setModalOpen(true);
+      dispatch(addToast({
+        type: 'success',
+        title: 'Saved',
+        message: 'Workflow saved successfully!',
+      }));
       setLastSavedAt(new Date());
 
       if (result.version) {
@@ -167,9 +164,11 @@ function EditorContent({ workflowId }: { workflowId: string }) {
       }
     } catch (error: any) {
       console.error('Save failed:', error);
-      setModalTitle('Save Failed');
-      setModalMessage(error.message || 'Failed to save workflow');
-      setModalOpen(true);
+      dispatch(addToast({
+        type: 'error',
+        title: 'Save Failed',
+        message: error.message || 'Failed to save workflow',
+      }));
     } finally {
       setIsSaving(false);
     }
@@ -195,9 +194,11 @@ function EditorContent({ workflowId }: { workflowId: string }) {
       }
 
       const result = await res.json();
-      setModalTitle('Published');
-      setModalMessage(`Workflow published as v${result.activeVersion?.versionNumber || '?'}!`);
-      setModalOpen(true);
+      dispatch(addToast({
+        type: 'success',
+        title: 'Published',
+        message: `Workflow published as v${result.activeVersion?.versionNumber || '?'}!`,
+      }));
 
       // Re-fetch versions to update state
       const versionsRes = await fetch(`${API_BASE_URL}/api/workflows/${workflowId}/versions`, {
@@ -210,9 +211,11 @@ function EditorContent({ workflowId }: { workflowId: string }) {
       }
     } catch (error: any) {
       console.error('Publish failed:', error);
-      setModalTitle('Publish Failed');
-      setModalMessage(error.message || 'Failed to publish workflow');
-      setModalOpen(true);
+      dispatch(addToast({
+        type: 'error',
+        title: 'Publish Failed',
+        message: error.message || 'Failed to publish workflow',
+      }));
     }
   };
 
@@ -249,9 +252,11 @@ function EditorContent({ workflowId }: { workflowId: string }) {
       dispatch(startExecution(result.executionId));
     } catch (error: any) {
       console.error('Error running workflow:', error);
-      setModalTitle('Execution Failed');
-      setModalMessage(error.message || 'Failed to start workflow execution');
-      setModalOpen(true);
+      dispatch(addToast({
+        type: 'error',
+        title: 'Execution Failed',
+        message: error.message || 'Failed to start workflow execution',
+      }));
     } finally {
       setIsRunning(false);
     }
@@ -358,16 +363,6 @@ function EditorContent({ workflowId }: { workflowId: string }) {
         </div>
       </div>
     </Modal>
-
-    {/* Alert Modal */}
-    <Modal 
-      isOpen={modalOpen} 
-      onClose={() => setModalOpen(false)} 
-      title={modalTitle}
-    >
-      <p>{modalMessage}</p>
-    </Modal>
-
   </div>
   );
 }
