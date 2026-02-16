@@ -105,7 +105,7 @@ export default function Sidebar() {
       id: 'logic',
       label: 'Logic',
       items: [
-        { type: 'action', label: 'Condition', icon: GitBranch, description: 'Branch based on rules' }, // Using 'action' type for compatibility unless 'logic' is supported
+        { type: 'condition', label: 'Condition', icon: GitBranch, description: 'Branch based on rules (if/else)' },
       ]
     }
   ];

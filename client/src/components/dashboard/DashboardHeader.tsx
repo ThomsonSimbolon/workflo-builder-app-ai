@@ -6,6 +6,7 @@ import { useDispatch } from 'react-redux';
 import { useState, useRef, useEffect } from 'react';
 import { LogOut, User, Boxes, ChevronDown } from 'lucide-react';
 import { logout } from '@/lib/store/slices/authSlice';
+import { resetSocket } from '@/lib/socket';
 
 interface DashboardHeaderProps {
   user: {
@@ -16,6 +17,7 @@ interface DashboardHeaderProps {
 }
 
 const ROLE_COLORS: Record<string, string> = {
+  ADMIN: 'bg-purple-500/20 text-purple-400 border-purple-500/30',
   EDITOR: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
   EXECUTOR: 'bg-amber-500/20 text-amber-400 border-amber-500/30',
   VIEWER: 'bg-slate-500/20 text-slate-400 border-slate-500/30',
@@ -60,6 +62,7 @@ export default function DashboardHeader({ user }: DashboardHeaderProps) {
 
   const handleLogout = () => {
     setIsProfileOpen(false);
+    resetSocket();
     dispatch(logout());
     router.replace('/auth/login');
   };

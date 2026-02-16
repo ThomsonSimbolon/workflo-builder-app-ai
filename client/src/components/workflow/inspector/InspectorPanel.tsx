@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useAppSelector } from '@/lib/store/hooks';
+import { useAppSelector, useAppDispatch } from '@/lib/store/hooks';
+import { selectNode } from '@/lib/store/slices/nodeSlice';
 import { useReactFlow } from 'reactflow';
 import { 
   Settings, 
@@ -13,13 +14,15 @@ import {
   Clock,
   RotateCw,
   XCircle,
-  CheckCircle2
+  CheckCircle2,
+  Trash2
 } from 'lucide-react';
 
 export default function InspectorPanel() {
+  const dispatch = useAppDispatch();
   const { inspectorOpen } = useAppSelector((state) => state.ui);
   const selectedNodeId = useAppSelector((state) => state.node.selectedNodeId);
-  const { getNode, setNodes } = useReactFlow();
+  const { getNode, setNodes, setEdges } = useReactFlow();
   
   const [activeTab, setActiveTab] = useState<'general' | 'settings' | 'advanced'>('general');
 
@@ -257,6 +260,22 @@ export default function InspectorPanel() {
                 </div>
             )}
             
+          </div>
+
+          {/* Delete Node Button */}
+          <div className="p-4 border-t border-white/10">
+            <button
+              onClick={() => {
+                if (!selectedNodeId) return;
+                setNodes((nds) => nds.filter((n) => n.id !== selectedNodeId));
+                setEdges((eds) => eds.filter((e) => e.source !== selectedNodeId && e.target !== selectedNodeId));
+                dispatch(selectNode(null));
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-2.5 text-sm font-medium text-red-400 hover:bg-red-500/20 transition-colors"
+            >
+              <Trash2 className="h-4 w-4" />
+              Delete Node
+            </button>
           </div>
         </>
       ) : (

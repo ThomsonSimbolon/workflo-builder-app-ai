@@ -50,8 +50,11 @@ export const createWorkflow = async (req: Request, res: Response) => {
 
 export const getWorkflows = async (req: Request, res: Response) => {
   try {
+    // ADMIN sees all workflows; other roles see only their own
+    const whereClause = req.user!.role === 'ADMIN' ? {} : { ownerId: req.user!.id };
+
     const workflows = await Workflow.findAll({
-      where: { ownerId: req.user!.id },
+      where: whereClause,
       include: [
         { model: WorkflowVersion, as: 'activeVersion' },
         { model: User, as: 'owner', attributes: ['id', 'name', 'email'] },
@@ -132,6 +135,49 @@ export const publishWorkflow = async (req: Request, res: Response) => {
     if (!draft) {
       await t.rollback();
       res.status(400).json({ error: 'No draft to publish' });
+      return;
+    }
+
+    // 1.5  Validate definition before publishing
+    const definition = draft.definition as WorkflowDefinition;
+    const validationErrors: ValidationResult['errors'] = [];
+
+    if (!definition.nodes || !Array.isArray(definition.nodes)) {
+      await t.rollback();
+      res.status(400).json({ error: 'Invalid definition: nodes missing' });
+      return;
+    }
+
+    const nodeIds = new Set<string>();
+    definition.nodes.forEach(node => {
+      if (nodeIds.has(node.id)) {
+        validationErrors.push({ nodeId: node.id, message: 'Duplicate node ID' });
+      }
+      nodeIds.add(node.id);
+
+      if (node.executionPolicy?.retryCount && node.executionPolicy.retryCount > 10) {
+        validationErrors.push({ nodeId: node.id, message: 'Retry count cannot exceed 10' });
+      }
+    });
+
+    if (!definition.nodes.find(n => n.type === 'trigger')) {
+      validationErrors.push({ message: 'Workflow must have a trigger node' });
+    }
+
+    if (definition.edges) {
+      definition.edges.forEach(edge => {
+        if (!nodeIds.has(edge.source)) {
+          validationErrors.push({ edgeId: edge.id, message: `Source node ${edge.source} does not exist` });
+        }
+        if (!nodeIds.has(edge.target)) {
+          validationErrors.push({ edgeId: edge.id, message: `Target node ${edge.target} does not exist` });
+        }
+      });
+    }
+
+    if (validationErrors.length > 0) {
+      await t.rollback();
+      res.status(400).json({ error: 'Validation failed', errors: validationErrors });
       return;
     }
 

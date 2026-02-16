@@ -8,7 +8,7 @@ const getAuthHeader = () => {
     return token ? { 'Authorization': `Bearer ${token}` } : {};
 };
 
-const API_URL = 'http://localhost:3001/api/admin';
+const API_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5065'}/api/admin`;
 
 const adminApiCall = async (endpoint: string, options: RequestInit = {}) => {
     const authHeader = getAuthHeader();

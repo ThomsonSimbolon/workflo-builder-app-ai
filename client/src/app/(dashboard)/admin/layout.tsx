@@ -11,9 +11,23 @@ import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { user } = useSelector((state: RootState) => state.auth);
+  const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
   const router = useRouter();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isAuthorized, setIsAuthorized] = useState(false);
+
+  useEffect(() => {
+    // Client-side auth guard: redirect non-ADMIN users
+    if (!isAuthenticated || !user) {
+      router.replace('/auth/login');
+      return;
+    }
+    if (user.role !== 'ADMIN') {
+      router.replace('/dashboard');
+      return;
+    }
+    setIsAuthorized(true);
+  }, [isAuthenticated, user, router]);
 
   useEffect(() => {
     // Close sidebar on mobile by default
@@ -22,9 +36,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }
   }, []);
 
-  // Client-side auth check removed to prevent conflicts with Middleware/Server-side guards
-  // user data is still retrieved for UI components
-  
+  if (!isAuthorized) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-950 text-slate-400">
+        Loading...
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-screen overflow-hidden bg-slate-950 text-slate-50 relative">
        {/* Mobile Backdrop */}

@@ -6,6 +6,8 @@ export interface ExecutionPolicy {
 
 export interface NodeData {
   label: string;
+  actionType?: string;
+  config?: Record<string, any>;
   [key: string]: any;
 }
 
@@ -21,6 +23,7 @@ export interface EdgeDefinition {
   id: string;
   source: string;
   target: string;
+  sourceHandle?: string | null;
   type?: string;
   animated?: boolean;
 }

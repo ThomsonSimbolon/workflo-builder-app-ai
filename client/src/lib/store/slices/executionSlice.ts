@@ -18,13 +18,15 @@ const initialState: ExecutionState = {
   history: [],
 };
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5065';
+
 // Async Thunk to fetch history
 export const fetchExecutions = createAsyncThunk(
   'execution/fetchHistory',
   async (workflowId: string, { rejectWithValue }) => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`http://localhost:3001/api/executions/${workflowId}`, {
+      const response = await fetch(`${API_BASE_URL}/api/executions/${workflowId}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (!response.ok) throw new Error('Failed to fetch history');

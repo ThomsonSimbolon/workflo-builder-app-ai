@@ -9,7 +9,6 @@ import {
   UploadCloud, 
   RotateCcw, 
   RotateCw, 
-  ChevronDown, 
   ZoomIn, 
   ZoomOut, 
   Maximize,
@@ -35,6 +34,14 @@ interface HeaderProps {
     title?: string;
     onRun: () => void;
     isRunning: boolean;
+    onSave?: () => void;
+    isSaving?: boolean;
+    onPublish?: () => void;
+    onUndo?: () => void;
+    onRedo?: () => void;
+    canUndo?: boolean;
+    canRedo?: boolean;
+    lastSavedAt?: Date | null;
     onToggleHistory: () => void;
     isHistoryOpen: boolean;
     onToggleMiniMap: () => void;
@@ -49,9 +56,17 @@ interface HeaderProps {
 
 export default function Header({ 
     workflowId, 
-    title = "New User Onboarding", 
+    title = "Untitled Workflow", 
     onRun, 
     isRunning, 
+    onSave,
+    isSaving,
+    onPublish,
+    onUndo,
+    onRedo,
+    canUndo,
+    canRedo,
+    lastSavedAt,
     onToggleHistory, 
     isHistoryOpen, 
     onToggleMiniMap, 
@@ -67,16 +82,20 @@ export default function Header({
   const { currentVersion } = useAppSelector((state) => state.workflow);
   const { user } = useAppSelector((state) => state.auth);
 
-  // Version mocking (since we assume backend might not fully support multi-version fetching yet or we want to demo it)
-  const versions = ['v1.2 (Draft)', 'v1.1 (Live)', 'v1.0'];
-  const [selectedVersion, setSelectedVersion] = React.useState(versions[0]);
+  // Use real version from Redux
+  const versionLabel = currentVersion 
+    ? `v${currentVersion.versionNumber} (${currentVersion.status})`
+    : 'v1 (Draft)';
+  const [selectedVersion, setSelectedVersion] = React.useState(versionLabel);
 
-  // Sync with Redux if available
+  // Sync version label when Redux updates
   React.useEffect(() => {
     if (currentVersion) {
-        // setSelectedVersion(`v${currentVersion.version} (${currentVersion.status})`);
+      setSelectedVersion(`v${currentVersion.versionNumber} (${currentVersion.status})`);
     }
   }, [currentVersion]);
+
+
 
   // ReactFlow hooks (must be inside ReactFlowProvider)
   const reactFlowInstance = useReactFlow();
@@ -118,28 +137,22 @@ export default function Header({
               <h1 className="font-semibold text-white">{title}</h1>
               
               {/* Version Selector */}
-              <div className="relative group">
-                <button className="flex items-center gap-1 rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-400 border border-blue-500/20 hover:bg-blue-500/20 transition-colors">
+                <button className="flex items-center gap-1 rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-400 border border-blue-500/20">
                   {selectedVersion}
-                  <ChevronDown className="h-3 w-3 opacity-50" />
                 </button>
-                {/* Dropdown */}
-                <div className="absolute top-full left-0 mt-2 w-48 bg-slate-800 border border-slate-700 rounded-md shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 overflow-hidden z-50">
-                    <div className="py-1">
-                        {versions.map((v) => (
-                            <button 
-                                key={v} 
-                                onClick={() => setSelectedVersion(v)}
-                                className="w-full text-left px-4 py-2 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
-                            >
-                                {v}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-              </div>
             </div>
-            <span className="text-xs text-slate-500">Last saved just now</span>
+            <span className="text-xs text-slate-500">
+              {lastSavedAt
+                ? (() => {
+                    const seconds = Math.floor((Date.now() - lastSavedAt.getTime()) / 1000);
+                    if (seconds < 10) return 'Last saved just now';
+                    if (seconds < 60) return `Last saved ${seconds}s ago`;
+                    const minutes = Math.floor(seconds / 60);
+                    if (minutes < 60) return `Last saved ${minutes}m ago`;
+                    return `Last saved ${Math.floor(minutes / 60)}h ago`;
+                  })()
+                : 'Not saved yet'}
+            </span>
           </div>
         </div>
 
@@ -154,10 +167,20 @@ export default function Header({
           
           {/* Undo/Redo & Zoom Group */}
           <div className="flex items-center bg-white/5 rounded-md border border-white/10 p-1 mr-2 gap-0.5">
-            <button className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded transition-colors" title="Undo">
+            <button 
+              onClick={onUndo} 
+              disabled={!canUndo}
+              className={`p-1.5 rounded transition-colors ${canUndo ? 'text-slate-400 hover:text-white hover:bg-white/10' : 'text-slate-600 cursor-not-allowed'}`} 
+              title="Undo"
+            >
                 <RotateCcw className="h-4 w-4" />
             </button>
-            <button className="p-1.5 text-slate-400 hover:text-white hover:bg-white/10 rounded transition-colors" title="Redo">
+            <button 
+              onClick={onRedo}
+              disabled={!canRedo}
+              className={`p-1.5 rounded transition-colors ${canRedo ? 'text-slate-400 hover:text-white hover:bg-white/10' : 'text-slate-600 cursor-not-allowed'}`} 
+              title="Redo"
+            >
                 <RotateCw className="h-4 w-4" />
             </button>
             <div className="w-px h-4 bg-white/10 mx-1" />
@@ -226,14 +249,21 @@ export default function Header({
           </button>
 
           <RequirePermission resource="workflow" action="write">
-            <button className="flex items-center gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-medium hover:bg-white/10 transition-colors">
-              <Save className="h-4 w-4" />
-              Save
+            <button 
+              onClick={onSave}
+              disabled={isSaving}
+              className={`flex items-center gap-2 rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-sm font-medium hover:bg-white/10 transition-colors ${isSaving ? 'opacity-50 cursor-not-allowed' : ''}`}
+            >
+              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {isSaving ? 'Saving...' : 'Save'}
             </button>
           </RequirePermission>
           
           <RequirePermission resource="workflow" action="publish">
-            <button className="flex items-center gap-2 rounded-md border border-blue-500/20 bg-blue-500/10 px-3 py-1.5 text-sm font-medium text-blue-400 hover:bg-blue-500/20 transition-colors">
+            <button 
+              onClick={onPublish}
+              className="flex items-center gap-2 rounded-md border border-blue-500/20 bg-blue-500/10 px-3 py-1.5 text-sm font-medium text-blue-400 hover:bg-blue-500/20 transition-colors"
+            >
               <UploadCloud className="h-4 w-4" />
               Publish
             </button>

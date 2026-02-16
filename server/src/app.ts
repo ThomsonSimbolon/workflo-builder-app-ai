@@ -62,16 +62,9 @@ const startServer = async () => {
     // Connect Redis Pub/Sub
     await connectRedis();
 
-    // Database Sync based on environment flags
-    if (config.db.sync) {
-      await sequelize.sync({ force: true });
-      console.log('Database models synchronized (Force: true).');
-    } else if (config.db.alter) {
-      await sequelize.sync({ alter: true });
-      console.log('Database models synchronized (Alter: true).');
-    } else {
-      console.log('Database sync skipped (Sync/Alter: false).');
-    }
+    // Database schema is managed by migrations.
+    // Run: npm run migrate
+    console.log('Database connected. Schema managed by migrations (run: npm run migrate).');
 
     httpServer.listen(config.port, () => {
       console.log(`Server is running on port ${config.port}`);

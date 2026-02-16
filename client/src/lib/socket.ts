@@ -1,9 +1,8 @@
 import { io, Socket } from 'socket.io-client';
 
-// In production, this should be an environment variable
-const SERVER_URL = 'http://localhost:3001';
+const SERVER_URL = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5065';
 
-let socket: Socket;
+let socket: Socket | null = null;
 
 export const getSocket = (token?: string) => {
   if (!socket && token) {
@@ -15,7 +14,7 @@ export const getSocket = (token?: string) => {
     });
     
     socket.on('connect', () => {
-        console.log('Socket connected:', socket.id);
+        console.log('Socket connected:', socket?.id);
     });
 
     socket.on('disconnect', () => {
@@ -38,5 +37,18 @@ export const connectSocket = () => {
 export const disconnectSocket = () => {
   if (socket) {
     socket.disconnect();
+  }
+};
+
+/**
+ * Reset the socket instance completely.
+ * Call this on logout so that next login creates a fresh connection
+ * with the new user's token.
+ */
+export const resetSocket = () => {
+  if (socket) {
+    socket.disconnect();
+    socket.removeAllListeners();
+    socket = null;
   }
 };

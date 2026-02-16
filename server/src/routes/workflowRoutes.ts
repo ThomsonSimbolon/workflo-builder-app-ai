@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../middleware/auth';
-import { canEdit, canExecute } from '../middleware/rbac';
+import { canEdit, canView } from '../middleware/rbac';
+import { requireOwnership } from '../middleware/ownership';
 import {
   createWorkflow,
   getWorkflows,
@@ -19,12 +20,12 @@ const router = Router();
 router.use(authenticate);
 
 router.post('/', canEdit, createWorkflow);
-router.get('/', getWorkflows);
-router.get('/:id', getWorkflow);
-router.put('/:id/version', canEdit, saveWorkflowVersion); // Saves to current Draft
-router.post('/:id/publish', canEdit, publishWorkflow);
-router.get('/:id/versions', getVersions);
-router.get('/:id/executions/current', getCurrentExecution);
-router.post('/validate', validateDefinition);
+router.get('/', canView, getWorkflows);
+router.get('/:id', canView, getWorkflow);
+router.put('/:id/version', canEdit, requireOwnership, saveWorkflowVersion);
+router.post('/:id/publish', canEdit, requireOwnership, publishWorkflow);
+router.get('/:id/versions', canView, getVersions);
+router.get('/:id/executions/current', canView, getCurrentExecution);
+router.post('/validate', canView, validateDefinition);
 
 export default router;

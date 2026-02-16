@@ -51,8 +51,9 @@ export function middleware(request: NextRequest) {
          return NextResponse.redirect(new URL('/dashboard', request.url));
       }
 
-      // Redirect VIEWER accessing /editor to /dashboard
-      if (isEditorPage && role === 'VIEWER') {
+      // Redirect VIEWER and EXECUTOR accessing /editor to /dashboard
+      // Only ADMIN and EDITOR can open the visual editor
+      if (isEditorPage && (role === 'VIEWER' || role === 'EXECUTOR')) {
         return NextResponse.redirect(new URL('/dashboard', request.url));
       }
 

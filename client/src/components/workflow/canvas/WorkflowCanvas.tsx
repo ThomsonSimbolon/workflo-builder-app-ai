@@ -13,17 +13,20 @@ import ReactFlow, {
 } from 'reactflow';
 import 'reactflow/dist/style.css';
 import { getSocket } from '@/lib/socket';
+import { useUndoRedo } from '@/hooks/useUndoRedo';
 import { updateNodeStatus, addLog, finishExecution, NodeExecutionStatus } from '@/lib/store/slices/executionSlice';
 import { useAppDispatch, useAppSelector } from '@/lib/store/hooks';
 import { selectNode } from '@/lib/store/slices/nodeSlice';
 import TriggerNode from '../nodes/TriggerNode';
 import ActionNode from '../nodes/ActionNode';
+import ConditionNode from '../nodes/ConditionNode';
 import CustomEdge from './CustomEdge';
 import { MousePointer2 } from 'lucide-react';
 
 const nodeTypes = {
   trigger: TriggerNode,
   action: ActionNode,
+  condition: ConditionNode,
 };
 
 // Edge types registration
@@ -56,12 +59,67 @@ const EmptyState = () => (
     </div>
 );
 
-export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, showControls }: { workflowId?: string; showMiniMap: boolean; isLocked: boolean; showControls: boolean }) {
+export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, showControls, initialDefinition, undoRedoRef }: { workflowId?: string; showMiniMap: boolean; isLocked: boolean; showControls: boolean; initialDefinition?: any; undoRedoRef?: React.MutableRefObject<any> }) {
   const dispatch = useAppDispatch();
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+  const { takeSnapshot, undo, redo, canUndo, canRedo } = useUndoRedo();
+
+  // Use saved definition if available, otherwise default
+  const startNodes = React.useMemo(() => {
+    if (initialDefinition?.nodes?.length > 0) {
+      return initialDefinition.nodes.map((n: any) => ({
+        id: n.id,
+        type: n.type || 'action',
+        position: n.position || { x: 250, y: 50 },
+        data: n.data || { label: n.type || 'Node' },
+      }));
+    }
+    return initialNodes;
+  }, [initialDefinition]);
+
+  const startEdges = React.useMemo(() => {
+    if (initialDefinition?.edges?.length > 0) {
+      return initialDefinition.edges.map((e: any) => ({
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        sourceHandle: e.sourceHandle || null,
+        targetHandle: e.targetHandle || null,
+        type: 'custom',
+        animated: true,
+      }));
+    }
+    return [];
+  }, [initialDefinition]);
+
+  const [nodes, setNodes, onNodesChange] = useNodesState(startNodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(startEdges);
   const { executionId, nodeStatuses } = useAppSelector((state) => state.execution);
-  const reactFlowInstance = useReactFlow(); // Now valid since we are wrapped in ReactFlowProvider in page.tsx
+  const reactFlowInstance = useReactFlow();
+
+  // Expose undo/redo/delete to parent component via ref
+  React.useEffect(() => {
+    if (undoRedoRef) {
+      undoRedoRef.current = {
+        undo: () => undo(nodes, edges, setNodes, setEdges),
+        redo: () => redo(nodes, edges, setNodes, setEdges),
+        canUndo,
+        canRedo,
+        deleteSelectedNodes: () => {
+          const selectedNodes = nodes.filter((n) => n.selected);
+          if (selectedNodes.length === 0) return;
+          takeSnapshot(nodes, edges);
+          const selectedIds = new Set(selectedNodes.map((n) => n.id));
+          setNodes((nds) => nds.filter((n) => !selectedIds.has(n.id)));
+          setEdges((eds) => eds.filter((e) => !selectedIds.has(e.source) && !selectedIds.has(e.target)));
+        },
+        deleteNodeById: (nodeId: string) => {
+          takeSnapshot(nodes, edges);
+          setNodes((nds) => nds.filter((n) => n.id !== nodeId));
+          setEdges((eds) => eds.filter((e) => e.source !== nodeId && e.target !== nodeId));
+        },
+      };
+    }
+  }, [undoRedoRef, nodes, edges, setNodes, setEdges, undo, redo, canUndo, canRedo, takeSnapshot]);
 
   React.useEffect(() => {
     if (!executionId) return;
@@ -141,8 +199,11 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
   }, [nodeStatuses, setNodes]);
 
   const onConnect = useCallback(
-    (params: Connection) => setEdges((eds) => addEdge({ ...params, type: 'custom', animated: true }, eds)),
-    [setEdges]
+    (params: Connection) => {
+      takeSnapshot(nodes, edges);
+      setEdges((eds) => addEdge({ ...params, type: 'custom', animated: true }, eds));
+    },
+    [setEdges, takeSnapshot, nodes, edges]
   );
 
   const onNodeClick = useCallback(
@@ -177,9 +238,10 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
         data: { label: label || `New ${type}` }, // Use correct label
       };
 
+      takeSnapshot(nodes, edges);
       setNodes((nds) => nds.concat(newNode));
     },
-    [setNodes, reactFlowInstance]
+    [setNodes, reactFlowInstance, takeSnapshot, nodes, edges]
   );
 
   const onDragOver = useCallback((event: React.DragEvent) => {
@@ -216,6 +278,7 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
                 nodeColor={(n) => {
                     if (n.type === 'trigger') return '#3b82f6';
                     if (n.type === 'action') return '#10b981';
+                    if (n.type === 'condition') return '#f59e0b';
                     return '#64748b';
                 }}
             />

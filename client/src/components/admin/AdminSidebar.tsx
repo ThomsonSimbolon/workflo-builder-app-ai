@@ -15,6 +15,7 @@ import {
 import { useDispatch } from 'react-redux';
 import { AppDispatch } from '@/lib/store/store';
 import { logout } from '@/lib/store/slices/authSlice';
+import { resetSocket } from '@/lib/socket';
 import { useRouter } from 'next/navigation';
 
 export function AdminSidebar() {
@@ -23,6 +24,7 @@ export function AdminSidebar() {
   const router = useRouter();
 
   const handleLogout = () => {
+    resetSocket();
     dispatch(logout());
     router.push('/auth/login');
   };
