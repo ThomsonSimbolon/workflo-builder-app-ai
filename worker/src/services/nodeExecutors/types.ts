@@ -10,6 +10,14 @@ export interface ExecutorResult {
    * For non-condition nodes this is undefined and ALL outgoing edges are followed.
    */
   branch?: 'true' | 'false';
+   /**
+   * Instructions for the engine (Control Flow)
+   */
+   systemAction?: {
+     type: 'DELAY' | 'SPAWN_ITERATOR';
+     delayMs?: number;
+     items?: any[];
+   };
 }
 
 export interface NodeData {

@@ -11,6 +11,11 @@ import {
   Mail, 
   Globe, 
   Clock, 
+  ArrowRightLeft,
+  Timer,
+  ListOrdered,
+  Shuffle,
+  AlertTriangle,
   ChevronRight, 
   ChevronDown, 
   Cpu,
@@ -106,6 +111,11 @@ export default function Sidebar() {
       label: 'Logic',
       items: [
         { type: 'condition', label: 'Condition', icon: GitBranch, description: 'Branch based on rules (if/else)' },
+        { type: 'switch', label: 'Switch', icon: Shuffle, description: 'Multi-path branching based on values' },
+        { type: 'iterator', label: 'For Each', icon: ListOrdered, description: 'Iterate over a list of items' },
+        { type: 'transform', label: 'Data Transform', icon: ArrowRightLeft, description: 'Map or transform JSON data' },
+        { type: 'delay', label: 'Delay', icon: Timer, description: 'Wait for a duration' },
+        { type: 'error_handler', label: 'Error Handler', icon: AlertTriangle, description: 'Catch errors from connected nodes' },
       ]
     }
   ];

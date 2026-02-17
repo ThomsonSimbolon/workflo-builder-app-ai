@@ -20,6 +20,11 @@ import { selectNode } from '@/lib/store/slices/nodeSlice';
 import TriggerNode from '../nodes/TriggerNode';
 import ActionNode from '../nodes/ActionNode';
 import ConditionNode from '../nodes/ConditionNode';
+import DelayNode from '../nodes/DelayNode';
+import TransformNode from '../nodes/TransformNode';
+import SwitchNode from '../nodes/SwitchNode';
+import IteratorNode from '../nodes/IteratorNode';
+import ErrorHandlerNode from '../nodes/ErrorHandlerNode';
 import CustomEdge from './CustomEdge';
 import { MousePointer2 } from 'lucide-react';
 
@@ -27,6 +32,11 @@ const nodeTypes = {
   trigger: TriggerNode,
   action: ActionNode,
   condition: ConditionNode,
+  delay: DelayNode,
+  transform: TransformNode,
+  switch: SwitchNode,
+  iterator: IteratorNode,
+  error_handler: ErrorHandlerNode,
 };
 
 // Edge types registration

@@ -30,6 +30,7 @@ export interface NodeJobData {
 export interface NodeJobOptions {
   retryCount?: number;
   timeout?: number; // in milliseconds
+  delay?: number; // in milliseconds
 }
 
 export const addNodeJob = async (data: NodeJobData, options?: NodeJobOptions) => {
@@ -46,6 +47,11 @@ export const addNodeJob = async (data: NodeJobData, options?: NodeJobOptions) =>
   if (options?.timeout) {
      // @ts-ignore
     jobOptions.timeout = options.timeout; 
+  }
+  
+  if (options?.delay) {
+    // @ts-ignore
+    jobOptions.delay = options.delay;
   }
 
   await workflowQueue.add('execute-node', data, jobOptions);

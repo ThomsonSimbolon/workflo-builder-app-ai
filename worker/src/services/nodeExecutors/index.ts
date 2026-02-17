@@ -10,6 +10,10 @@ import { executeTrigger } from './triggerExecutor';
 import { executeHttpRequest } from './httpRequestExecutor';
 import { executeDelay } from './delayExecutor';
 import { executeCondition } from './conditionExecutor';
+import { executeSwitch } from './switchExecutor';
+import { executeDataTransformer } from './dataTransformerExecutor';
+import { executeForEach } from './forEachExecutor';
+import { executeErrorHandler } from './errorHandlerExecutor';
 
 // Re-export types for convenience
 export { ExecutorResult, NodeData } from './types';
@@ -22,6 +26,10 @@ export { ExecutorResult, NodeData } from './types';
 const actionExecutors: Record<string, NodeExecutor> = {
   HTTP_REQUEST: executeHttpRequest,
   DELAY: executeDelay,
+  TRANSFORM: executeDataTransformer,
+  FOREACH: executeForEach,
+  SWITCH: executeSwitch,
+  ERROR_HANDLER: executeErrorHandler,
 };
 
 /**
@@ -29,7 +37,12 @@ const actionExecutors: Record<string, NodeExecutor> = {
  */
 const nodeTypeExecutors: Record<string, NodeExecutor> = {
   trigger: executeTrigger,
-  condition: executeCondition,
+  condition: executeCondition, // Legacy
+  switch: executeSwitch,
+  delay: executeDelay,
+  transform: executeDataTransformer,
+  iterator: executeForEach,
+  error_handler: executeErrorHandler,
 };
 
 /**
@@ -60,6 +73,10 @@ const executeGenericAction: NodeExecutor = async (node, input) => {
 const labelToActionType: Record<string, string> = {
   'http request': 'HTTP_REQUEST',
   'delay': 'DELAY',
+  'transform': 'TRANSFORM',
+  'switch': 'SWITCH',
+  'for each': 'FOREACH',
+  'error handler': 'ERROR_HANDLER',
 };
 
 /**

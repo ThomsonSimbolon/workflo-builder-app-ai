@@ -154,7 +154,7 @@ export const executeNode = async (
   console.log(`[Execution Service] Starting node execution: ${nodeId} (Execution: ${executionId})`);
 
   let node: NodeData | undefined;
-  let definition: WorkflowDefinition;
+  let definition: WorkflowDefinition | undefined;
 
   try {
     // 1. Fetch Workflow Version (Definition)
@@ -205,41 +205,106 @@ export const executeNode = async (
       data: { nodeId: node.id, status: 'COMPLETED', output },
     });
 
-    // 8. Find Next Nodes & Enqueue
-    //    For condition nodes, only follow the branch matching result.branch
-    let outgoingEdges: EdgeData[];
-    if (node.type === 'condition' && result.branch) {
-      outgoingEdges = edges.filter(
-        (e) => e.source === node!.id && e.sourceHandle === result.branch
-      );
-      console.log(`[Execution Service] Condition branch: ${result.branch}, matched ${outgoingEdges.length} edge(s)`);
-    } else {
-      outgoingEdges = edges.filter((e) => e.source === node!.id);
-    }
+    // 8. Handle System Actions (Control Flow)
+    if (result.systemAction) {
+        const action = result.systemAction;
 
-    if (outgoingEdges.length === 0) {
-      console.log(`[Execution Service] Leaf node reached at ${node!.id}`);
-    }
+        if (action.type === 'DELAY') {
+             console.log(`[Execution Service] Node ${nodeId} requesting DELAY of ${action.delayMs}ms`);
+             // Re-queue the SAME node with a delay
+             await addNodeJob({
+                 executionId,
+                 workflowVersionId,
+                 nodeId,
+                 input: { ...input as object, _resume_after_delay: true }
+             }, {
+                 // We might want to preserve retry count? 
+                 // actually, this is a "success" so resets retries usually.
+                 // But wait, if it fails after delay? 
+                 // Let's treat it as a new attempt sequence or continuation.
+                 // For now: reset.
+                 timeout: node.executionPolicy?.timeout,
+                 // @ts-ignore
+                 delay: action.delayMs
+             });
+             
+             // We do NOT finalise execution here because this path is still "pending" (in the future)
+             return; 
+        }
 
-    for (const edge of outgoingEdges) {
-      const nextNode = nodes.find((n) => n.id === edge.target);
-      if (nextNode) {
-        console.log(`[Execution Service] Enqueuing next node: ${nextNode.id}`);
-        const policy = nextNode.executionPolicy;
+        if (action.type === 'SPAWN_ITERATOR') {
+             console.log(`[Execution Service] Node ${nodeId} spawning ${action.items?.length} iterator items`);
+             const items = action.items || [];
+             
+             // Find the next node(s)
+             // Typically iterator connects to ONE chain, but could be multiple.
+             const outgoingEdges = edges.filter(e => e.source === node!.id);
+             
+             for (const edge of outgoingEdges) {
+                 const nextNode = nodes.find(n => n.id === edge.target);
+                 if (!nextNode) continue;
 
-        await addNodeJob(
-          {
-            executionId,
-            workflowVersionId,
-            nodeId: nextNode.id,
-            input: output,
-          },
-          {
-            retryCount: policy?.retryCount,
-            timeout: policy?.timeout,
-          },
-        );
-      }
+                 // For EACH item, spawn a job for the Next Node
+                 // WARNING: High volume potential. 
+                 // In production we'd batch this or use a cursor.
+                 for (const itemContext of items) {
+                     await addNodeJob({
+                         executionId,
+                         workflowVersionId,
+                         nodeId: nextNode.id,
+                         input: itemContext
+                     }, {
+                         retryCount: nextNode.executionPolicy?.retryCount,
+                         timeout: nextNode.executionPolicy?.timeout
+                     });
+                 }
+             }
+
+             // We are done with THIS node.
+             // The next nodes are enqueued.
+        }
+    } 
+    // 9. Standard Next Node Logic (if no exclusive system action took over)
+    else {
+        // Find Next Nodes & Enqueue
+        // Support GENERIC branching (Switch, Condition, etc)
+        let outgoingEdges: EdgeData[];
+        
+        if (result.branch) {
+          // If executor specifies a branch, only follow edges with matching sourceHandle
+          outgoingEdges = edges.filter(
+            (e) => e.source === node!.id && e.sourceHandle === result.branch
+          );
+          console.log(`[Execution Service] Branch: "${result.branch}", matched ${outgoingEdges.length} edge(s)`);
+        } else {
+          // Default: follow all outgoing edges
+          outgoingEdges = edges.filter((e) => e.source === node!.id);
+        }
+    
+        if (outgoingEdges.length === 0) {
+          console.log(`[Execution Service] Leaf node reached at ${node!.id}`);
+        }
+    
+        for (const edge of outgoingEdges) {
+          const nextNode = nodes.find((n) => n.id === edge.target);
+          if (nextNode) {
+            console.log(`[Execution Service] Enqueuing next node: ${nextNode.id}`);
+            const policy = nextNode.executionPolicy;
+    
+            await addNodeJob(
+              {
+                executionId,
+                workflowVersionId,
+                nodeId: nextNode.id,
+                input: output,
+              },
+              {
+                retryCount: policy?.retryCount,
+                timeout: policy?.timeout,
+              },
+            );
+          }
+        }
     }
 
     // 9. Try to finalise the overall execution
@@ -315,6 +380,65 @@ export const executeNode = async (
     // -----------------------------------------------------------
     // Default Failure Logic (FAIL strategy or not last attempt)
     // -----------------------------------------------------------
+    // -----------------------------------------------------------
+    // Default Failure Logic (FAIL strategy or not last attempt)
+    // -----------------------------------------------------------
+    
+    // Check for "Error Edge" (sourceHandle === 'error')
+    // This allows connecting an Error Handler node to catch failures.
+    // We can only do this if we successfully loaded the definition.
+    const errorEdges = (definition && definition.edges) ? definition.edges.filter(
+        (e) => e.source === nodeId && e.sourceHandle === 'error'
+    ) : [];
+
+    if (errorEdges.length > 0) {
+        console.log(`[Execution Service] Node ${nodeId} failed but has ${errorEdges.length} error handler(s). Routing error...`);
+
+        // Update step to FAILED (but handled)
+        const step = await WorkflowExecutionStep.findOne({
+          where: { executionId, nodeId, status: 'RUNNING' },
+        });
+        if (step) {
+            await step.update({
+                status: 'FAILED',
+                completedAt: new Date(),
+                error: errMessage,
+            });
+        }
+
+        // Emit Event (FAILED)
+        await publishEvent('workflow-events', {
+            executionId,
+            type: 'step:complete',
+            data: { nodeId, status: 'FAILED', error: errMessage, handled: true },
+        });
+
+        // Enqueue Error Handler Nodes
+        // valid 'nodes' should be available if 'definition' was available
+        const allNodes = definition?.nodes || [];
+        for (const edge of errorEdges) {
+            const errorHandlerNode = allNodes.find((n) => n.id === edge.target);
+            if (errorHandlerNode) {
+                console.log(`[Execution Service] Enqueuing Error Handler: ${errorHandlerNode.id}`);
+                await addNodeJob({
+                    executionId,
+                    workflowVersionId,
+                    nodeId: errorHandlerNode.id,
+                    input: {
+                        error: errMessage,
+                        failedNodeId: nodeId,
+                        // potentially include original input too?
+                        originalInput: input
+                    }
+                });
+            }
+        }
+        
+        // Try to finalise (the error path is now active)
+         if (definition) await tryFinaliseExecution(executionId, definition);
+         return; // Handled!
+    }
+
     const step = await WorkflowExecutionStep.findOne({
       where: { executionId, nodeId, status: 'RUNNING' },
     });
