@@ -19,7 +19,22 @@ import {
   ChevronRight, 
   ChevronDown, 
   Cpu,
-  MessageSquare
+  MessageSquare,
+  Workflow,
+  Merge,
+  GitFork,
+  Reply,
+  Filter,
+  Layers,
+  Variable,
+  Hourglass,
+  FileCode2,
+  Bell,
+  CalendarClock,
+  UserCheck,
+  RefreshCw,
+  Archive,
+  Gauge
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAppSelector } from '@/lib/store/hooks';
@@ -71,6 +86,10 @@ export default function Sidebar() {
       'actions': true,
       'logic': true,
       'ai': true,
+      'flow_control': false,
+      'data': false,
+      'integration': false,
+      'advanced': false,
   });
 
   const toggleCategory = (category: string) => {
@@ -116,6 +135,45 @@ export default function Sidebar() {
         { type: 'transform', label: 'Data Transform', icon: ArrowRightLeft, description: 'Map or transform JSON data' },
         { type: 'delay', label: 'Delay', icon: Timer, description: 'Wait for a duration' },
         { type: 'error_handler', label: 'Error Handler', icon: AlertTriangle, description: 'Catch errors from connected nodes' },
+      ]
+    },
+    {
+      id: 'flow_control',
+      label: 'Flow Control',
+      items: [
+        { type: 'parallel', label: 'Parallel', icon: GitFork, description: 'Run branches concurrently' },
+        { type: 'merge', label: 'Merge / Join', icon: Merge, description: 'Combine parallel branches' },
+        { type: 'sub_workflow', label: 'Sub-Workflow', icon: Workflow, description: 'Call another workflow' },
+        { type: 'while_loop', label: 'While Loop', icon: RefreshCw, description: 'Loop while condition is true' },
+      ]
+    },
+    {
+      id: 'data',
+      label: 'Data',
+      items: [
+        { type: 'filter', label: 'Filter', icon: Filter, description: 'Filter array items by condition' },
+        { type: 'aggregator', label: 'Aggregator', icon: Layers, description: 'Collect and combine results' },
+        { type: 'set_variable', label: 'Set Variable', icon: Variable, description: 'Store a value in context' },
+        { type: 'code', label: 'Code', icon: FileCode2, description: 'Run custom JS/TS code' },
+        { type: 'cache', label: 'Cache', icon: Archive, description: 'Store/retrieve from cache' },
+      ]
+    },
+    {
+      id: 'integration',
+      label: 'Integration',
+      items: [
+        { type: 'webhook_response', label: 'Webhook Response', icon: Reply, description: 'Send HTTP response to caller' },
+        { type: 'notification', label: 'Notification', icon: Bell, description: 'Send alerts (email, Slack, etc.)' },
+      ]
+    },
+    {
+      id: 'advanced',
+      label: 'Advanced',
+      items: [
+        { type: 'wait_event', label: 'Wait for Event', icon: Hourglass, description: 'Pause until external event' },
+        { type: 'schedule_timer', label: 'Schedule Timer', icon: CalendarClock, description: 'Cron-based timer' },
+        { type: 'approval', label: 'Human Approval', icon: UserCheck, description: 'Require manual approval' },
+        { type: 'rate_limiter', label: 'Rate Limiter', icon: Gauge, description: 'Throttle execution speed' },
       ]
     }
   ];

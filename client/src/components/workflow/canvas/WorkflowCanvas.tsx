@@ -25,6 +25,21 @@ import TransformNode from '../nodes/TransformNode';
 import SwitchNode from '../nodes/SwitchNode';
 import IteratorNode from '../nodes/IteratorNode';
 import ErrorHandlerNode from '../nodes/ErrorHandlerNode';
+import SubWorkflowNode from '../nodes/SubWorkflowNode';
+import MergeNode from '../nodes/MergeNode';
+import ParallelNode from '../nodes/ParallelNode';
+import WebhookResponseNode from '../nodes/WebhookResponseNode';
+import FilterNode from '../nodes/FilterNode';
+import AggregatorNode from '../nodes/AggregatorNode';
+import SetVariableNode from '../nodes/SetVariableNode';
+import WaitEventNode from '../nodes/WaitEventNode';
+import CodeNode from '../nodes/CodeNode';
+import NotificationNode from '../nodes/NotificationNode';
+import ScheduleTimerNode from '../nodes/ScheduleTimerNode';
+import HumanApprovalNode from '../nodes/HumanApprovalNode';
+import WhileLoopNode from '../nodes/WhileLoopNode';
+import CacheNode from '../nodes/CacheNode';
+import RateLimiterNode from '../nodes/RateLimiterNode';
 import CustomEdge from './CustomEdge';
 import { MousePointer2 } from 'lucide-react';
 
@@ -37,6 +52,21 @@ const nodeTypes = {
   switch: SwitchNode,
   iterator: IteratorNode,
   error_handler: ErrorHandlerNode,
+  sub_workflow: SubWorkflowNode,
+  merge: MergeNode,
+  parallel: ParallelNode,
+  webhook_response: WebhookResponseNode,
+  filter: FilterNode,
+  aggregator: AggregatorNode,
+  set_variable: SetVariableNode,
+  wait_event: WaitEventNode,
+  code: CodeNode,
+  notification: NotificationNode,
+  schedule_timer: ScheduleTimerNode,
+  approval: HumanApprovalNode,
+  while_loop: WhileLoopNode,
+  cache: CacheNode,
+  rate_limiter: RateLimiterNode,
 };
 
 // Edge types registration
@@ -289,6 +319,26 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
                     if (n.type === 'trigger') return '#3b82f6';
                     if (n.type === 'action') return '#10b981';
                     if (n.type === 'condition') return '#f59e0b';
+                    if (n.type === 'delay') return '#8b5cf6';
+                    if (n.type === 'transform') return '#06b6d4';
+                    if (n.type === 'switch') return '#6366f1';
+                    if (n.type === 'iterator') return '#ec4899';
+                    if (n.type === 'error_handler') return '#ef4444';
+                    if (n.type === 'sub_workflow') return '#a855f7';
+                    if (n.type === 'merge') return '#8b5cf6';
+                    if (n.type === 'parallel') return '#06b6d4';
+                    if (n.type === 'webhook_response') return '#14b8a6';
+                    if (n.type === 'filter') return '#f97316';
+                    if (n.type === 'aggregator') return '#a78bfa';
+                    if (n.type === 'set_variable') return '#eab308';
+                    if (n.type === 'wait_event') return '#64748b';
+                    if (n.type === 'code') return '#22c55e';
+                    if (n.type === 'notification') return '#3b82f6';
+                    if (n.type === 'schedule_timer') return '#f59e0b';
+                    if (n.type === 'approval') return '#10b981';
+                    if (n.type === 'while_loop') return '#f43f5e';
+                    if (n.type === 'cache') return '#0ea5e9';
+                    if (n.type === 'rate_limiter') return '#e11d48';
                     return '#64748b';
                 }}
             />

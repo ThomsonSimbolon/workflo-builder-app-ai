@@ -18,6 +18,38 @@ import { DelayConfig } from './DelayConfig';
 import { SwitchConfig } from './SwitchConfig';
 import { TransformConfig } from './TransformConfig';
 import { ForEachConfig } from './ForEachConfig';
+import { TriggerConfig } from './TriggerConfig';
+import { ActionConfig } from './ActionConfig';
+import { ConditionConfig } from './ConditionConfig';
+import { ErrorHandlerConfig } from './ErrorHandlerConfig';
+
+const getInputSchema = (type: string) => {
+  const schemas: Record<string, object> = {
+    trigger: { type: 'object', properties: { url: { type: 'string', description: 'Webhook endpoint URL' }, method: { enum: ['GET', 'POST', 'PUT', 'DELETE'] }, headers: { type: 'object' } } },
+    action: { type: 'object', properties: { url: { type: 'string' }, method: { enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] }, body: { type: 'object' }, headers: { type: 'object' } } },
+    condition: { type: 'object', properties: { field: { type: 'string', description: 'Field to evaluate' }, operator: { enum: ['equals', 'not_equals', 'gt', 'lt', 'contains'] }, value: { type: 'any', description: 'Value to compare against' } } },
+    delay: { type: 'object', properties: { delayMs: { type: 'number', description: 'Delay duration in milliseconds' } } },
+    transform: { type: 'object', properties: { mode: { enum: ['mapping', 'template'], description: 'Transform mode' }, mapping: { type: 'array', items: { type: 'object', properties: { source: { type: 'string' }, target: { type: 'string' } } } } } },
+    switch: { type: 'object', properties: { expression: { type: 'string', description: 'Value to match against cases' }, cases: { type: 'array', items: { type: 'object', properties: { value: { type: 'string' }, branchId: { type: 'string' } } } } } },
+    iterator: { type: 'object', properties: { itemsPath: { type: 'string', description: 'Path to array in input JSON' } } },
+    error_handler: { type: 'object', properties: { error: { type: 'string', description: 'Error message from failed node' }, failedNodeId: { type: 'string' }, originalInput: { type: 'any' } } },
+  };
+  return schemas[type] || { type: 'object', properties: { data: { type: 'any' } } };
+};
+
+const getOutputSchema = (type: string) => {
+  const schemas: Record<string, object> = {
+    trigger: { type: 'object', properties: { body: { type: 'any', description: 'Request body payload' }, headers: { type: 'object' }, query: { type: 'object' } } },
+    action: { type: 'object', properties: { status: { type: 'number' }, data: { type: 'any' }, headers: { type: 'object' } } },
+    condition: { type: 'object', properties: { result: { type: 'boolean', description: 'Evaluation result' }, matchedBranch: { type: 'string', enum: ['true', 'false'] } } },
+    delay: { type: 'object', properties: { resumed: { type: 'boolean' }, delayMs: { type: 'number' } } },
+    transform: { type: 'object', properties: { data: { type: 'object', description: 'Transformed output' } } },
+    switch: { type: 'object', properties: { matchedCase: { type: 'string' }, branch: { type: 'string', description: 'Branch ID to follow' } } },
+    iterator: { type: 'object', properties: { currentItem: { type: 'any' }, index: { type: 'number' }, total: { type: 'number' } } },
+    error_handler: { type: 'object', properties: { handled: { type: 'boolean' }, error: { type: 'string' }, action: { type: 'string' } } },
+  };
+  return schemas[type] || { type: 'object', properties: { data: { type: 'any' } } };
+};
 
 export default function InspectorPanel() {
   const dispatch = useAppDispatch();
@@ -182,10 +214,14 @@ export default function InspectorPanel() {
                 <div className="flex flex-col gap-6">
                     
                     {/* Dynamic Configuration Forms */}
+                    {selectedNode.type === 'trigger' && <TriggerConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {(selectedNode.type === 'action') && <ActionConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'condition' && <ConditionConfig nodeId={selectedNode.id} data={selectedNode.data} />}
                     {selectedNode.type === 'delay' && <DelayConfig nodeId={selectedNode.id} data={selectedNode.data} />}
                     {selectedNode.type === 'switch' && <SwitchConfig nodeId={selectedNode.id} data={selectedNode.data} />}
                     {selectedNode.type === 'transform' && <TransformConfig nodeId={selectedNode.id} data={selectedNode.data} />}
                     {selectedNode.type === 'iterator' && <ForEachConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'error_handler' && <ErrorHandlerConfig nodeId={selectedNode.id} data={selectedNode.data} />}
 
                     <div className="w-full h-px bg-white/5" />
 
@@ -267,58 +303,14 @@ export default function InspectorPanel() {
                     <div>
                         <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Input Schema</h3>
                         <div className="bg-slate-950 p-3 rounded-md border border-white/10 font-mono text-xs text-emerald-400 overflow-x-auto">
-                            <pre>{JSON.stringify(
-                              selectedNode.type === 'trigger' ? {
-                                type: 'object',
-                                properties: {
-                                  url: { type: 'string', description: 'Webhook endpoint URL' },
-                                  method: { enum: ['GET', 'POST', 'PUT', 'DELETE'] },
-                                  headers: { type: 'object' },
-                                },
-                              } : selectedNode.type === 'condition' ? {
-                                type: 'object', 
-                                properties: {
-                                  field: { type: 'string', description: 'Field to evaluate' },
-                                  operator: { enum: ['equals', 'not_equals', 'gt', 'lt', 'contains'] },
-                                  value: { type: 'any', description: 'Value to compare against' },
-                                },
-                              } : {
-                                type: 'object',
-                                properties: {
-                                  url: { type: 'string' },
-                                  method: { enum: ['GET', 'POST'] },
-                                  body: { type: 'object' },
-                                  headers: { type: 'object' },
-                                },
-                              }, null, 2)}</pre>
+                            <pre>{JSON.stringify(getInputSchema(selectedNode.type || ''), null, 2)}</pre>
                         </div>
                     </div>
 
                      <div>
                         <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-3">Output Schema</h3>
                         <div className="bg-slate-950 p-3 rounded-md border border-white/10 font-mono text-xs text-blue-400 overflow-x-auto">
-                            <pre>{JSON.stringify(
-                              selectedNode.type === 'trigger' ? {
-                                type: 'object',
-                                properties: {
-                                  body: { type: 'any', description: 'Request body payload' },
-                                  headers: { type: 'object' },
-                                  query: { type: 'object' },
-                                },
-                              } : selectedNode.type === 'condition' ? {
-                                type: 'object',
-                                properties: {
-                                  result: { type: 'boolean', description: 'Evaluation result' },
-                                  matchedBranch: { type: 'string', enum: ['true', 'false'] },
-                                },
-                              } : {
-                                type: 'object',
-                                properties: {
-                                  status: { type: 'number' },
-                                  data: { type: 'any' },
-                                  headers: { type: 'object' },
-                                },
-                              }, null, 2)}</pre>
+                            <pre>{JSON.stringify(getOutputSchema(selectedNode.type || ''), null, 2)}</pre>
                         </div>
                     </div>
 
