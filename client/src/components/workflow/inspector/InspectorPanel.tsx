@@ -12,11 +12,12 @@ import {
   Code, 
   AlertTriangle,
   Clock,
-  RotateCw,
-  XCircle,
-  CheckCircle2,
-  Trash2
+  Trash2,
 } from 'lucide-react';
+import { DelayConfig } from './DelayConfig';
+import { SwitchConfig } from './SwitchConfig';
+import { TransformConfig } from './TransformConfig';
+import { ForEachConfig } from './ForEachConfig';
 
 export default function InspectorPanel() {
   const dispatch = useAppDispatch();
@@ -179,6 +180,15 @@ export default function InspectorPanel() {
             {/* SETTINGS TAB */}
             {activeTab === 'settings' && (
                 <div className="flex flex-col gap-6">
+                    
+                    {/* Dynamic Configuration Forms */}
+                    {selectedNode.type === 'delay' && <DelayConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'switch' && <SwitchConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'transform' && <TransformConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'iterator' && <ForEachConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+
+                    <div className="w-full h-px bg-white/5" />
+
                     {/* Execution Settings */}
                     <div>
                         <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-3 flex items-center gap-2">
