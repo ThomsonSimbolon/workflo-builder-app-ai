@@ -14,10 +14,13 @@ export interface ExecutorResult {
    * Instructions for the engine (Control Flow)
    */
    systemAction?: {
-     type: 'DELAY' | 'SPAWN_ITERATOR';
-     delayMs?: number;
-     items?: any[];
-   };
+      type: 'DELAY' | 'SPAWN_ITERATOR' | 'SPAWN_PARALLEL' | 'WAIT_MERGE' | 'WAIT_EVENT' | 'LOOP';
+      delayMs?: number;
+      items?: any[];
+      branches?: string[];
+      eventName?: string;
+      loopBack?: boolean;
+    };
 }
 
 export interface NodeData {

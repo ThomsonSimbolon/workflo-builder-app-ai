@@ -14,10 +14,12 @@ import { startExecution } from '@/lib/store/slices/executionSlice';
 import { setWorkflow, setCurrentVersion } from '@/lib/store/slices/workflowSlice';
 import { toggleInspector, addToast } from '@/lib/store/slices/uiSlice';
 import { ReactFlowProvider, useReactFlow } from 'reactflow';
+import { validateWorkflow } from '@/lib/validateWorkflow';
 
 function EditorContent({ workflowId }: { workflowId: string }) {
   const router = useRouter();
   const dispatch = useAppDispatch();
+  const { getNodes, getEdges } = useReactFlow();
   const { inspectorOpen } = useAppSelector((state) => state.ui);
   const { currentWorkflow, currentVersion: versionState } = useAppSelector((state) => state.workflow);
   const [isRunning, setIsRunning] = React.useState(false);
@@ -221,6 +223,29 @@ function EditorContent({ workflowId }: { workflowId: string }) {
 
   // ─── Run handler ───
   const handleRun = async () => {
+    // Pre-run validation
+    const rfNodes = getNodes();
+    const rfEdges = getEdges();
+    const validation = validateWorkflow(rfNodes, rfEdges);
+
+    if (!validation.valid) {
+      const errorMessages = validation.errors.map((e) => `• [${e.nodeLabel}] ${e.message}`).join('\n');
+      dispatch(addToast({
+        type: 'error',
+        title: 'Validation Failed',
+        message: `Fix ${validation.errors.length} error(s) before running:\n${errorMessages}`,
+      }));
+      return;
+    }
+
+    if (validation.warnings.length > 0) {
+      dispatch(addToast({
+        type: 'warning',
+        title: 'Validation Warnings',
+        message: `${validation.warnings.length} warning(s) found. Proceeding anyway.`,
+      }));
+    }
+
     try {
       setIsRunning(true);
       const token = localStorage.getItem('token'); 

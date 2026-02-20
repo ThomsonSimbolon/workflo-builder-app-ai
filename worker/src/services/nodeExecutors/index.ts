@@ -14,6 +14,21 @@ import { executeSwitch } from './switchExecutor';
 import { executeDataTransformer } from './dataTransformerExecutor';
 import { executeForEach } from './forEachExecutor';
 import { executeErrorHandler } from './errorHandlerExecutor';
+import { executeSubWorkflow } from './subWorkflowExecutor';
+import { executeMerge } from './mergeExecutor';
+import { executeParallel } from './parallelExecutor';
+import { executeWebhookResponse } from './webhookResponseExecutor';
+import { executeFilter } from './filterExecutor';
+import { executeAggregator } from './aggregatorExecutor';
+import { executeSetVariable } from './setVariableExecutor';
+import { executeWaitEvent } from './waitEventExecutor';
+import { executeCode } from './codeExecutor';
+import { executeNotification } from './notificationExecutor';
+import { executeScheduleTimer } from './scheduleTimerExecutor';
+import { executeHumanApproval } from './humanApprovalExecutor';
+import { executeWhileLoop } from './whileLoopExecutor';
+import { executeCache } from './cacheExecutor';
+import { executeRateLimiter } from './rateLimiterExecutor';
 
 // Re-export types for convenience
 export { ExecutorResult, NodeData } from './types';
@@ -43,6 +58,21 @@ const nodeTypeExecutors: Record<string, NodeExecutor> = {
   transform: executeDataTransformer,
   iterator: executeForEach,
   error_handler: executeErrorHandler,
+  sub_workflow: executeSubWorkflow,
+  merge: executeMerge,
+  parallel: executeParallel,
+  webhook_response: executeWebhookResponse,
+  filter: executeFilter,
+  aggregator: executeAggregator,
+  set_variable: executeSetVariable,
+  wait_event: executeWaitEvent,
+  code: executeCode,
+  notification: executeNotification,
+  schedule_timer: executeScheduleTimer,
+  approval: executeHumanApproval,
+  while_loop: executeWhileLoop,
+  cache: executeCache,
+  rate_limiter: executeRateLimiter,
 };
 
 /**
@@ -77,6 +107,21 @@ const labelToActionType: Record<string, string> = {
   'switch': 'SWITCH',
   'for each': 'FOREACH',
   'error handler': 'ERROR_HANDLER',
+  'sub-workflow': 'SUB_WORKFLOW',
+  'merge': 'MERGE',
+  'parallel': 'PARALLEL',
+  'webhook response': 'WEBHOOK_RESPONSE',
+  'filter': 'FILTER',
+  'aggregator': 'AGGREGATOR',
+  'set variable': 'SET_VARIABLE',
+  'wait for event': 'WAIT_EVENT',
+  'code': 'CODE',
+  'notification': 'NOTIFICATION',
+  'schedule timer': 'SCHEDULE_TIMER',
+  'human approval': 'APPROVAL',
+  'while loop': 'WHILE_LOOP',
+  'cache': 'CACHE',
+  'rate limiter': 'RATE_LIMITER',
 };
 
 /**

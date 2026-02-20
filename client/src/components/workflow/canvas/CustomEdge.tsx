@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { BaseEdge, EdgeLabelRenderer, EdgeProps, getBezierPath, useReactFlow } from 'reactflow';
+import { useTakeSnapshot } from './UndoRedoContext';
 import { Plus, Zap, Activity, GitBranch, Timer, ArrowRightLeft, Shuffle, ListOrdered, AlertTriangle, Workflow, Merge, GitFork, Reply, Filter, Layers, Variable, Hourglass, FileCode2, Bell, CalendarClock, UserCheck, RefreshCw, Archive, Gauge } from 'lucide-react';
 
 const insertNodeTypes = [
@@ -42,6 +43,7 @@ export default function CustomEdge({
   data,
 }: EdgeProps) {
   const { setEdges, setNodes } = useReactFlow();
+  const takeSnapshot = useTakeSnapshot();
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const [edgePath, labelX, labelY] = getBezierPath({
@@ -67,6 +69,8 @@ export default function CustomEdge({
   }, [showMenu]);
 
   const onInsertNode = (type: string, label: string) => {
+    // Take snapshot for undo/redo support
+    if (takeSnapshot) takeSnapshot();
     const newNodeId = `${type}-${Date.now()}`;
     const midX = (sourceX + targetX) / 2;
     const midY = (sourceY + targetY) / 2;

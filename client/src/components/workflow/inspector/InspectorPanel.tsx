@@ -22,6 +22,21 @@ import { TriggerConfig } from './TriggerConfig';
 import { ActionConfig } from './ActionConfig';
 import { ConditionConfig } from './ConditionConfig';
 import { ErrorHandlerConfig } from './ErrorHandlerConfig';
+import { SubWorkflowConfig } from './SubWorkflowConfig';
+import { MergeConfig } from './MergeConfig';
+import { ParallelConfig } from './ParallelConfig';
+import { WebhookResponseConfig } from './WebhookResponseConfig';
+import { FilterConfig } from './FilterConfig';
+import { AggregatorConfig } from './AggregatorConfig';
+import { SetVariableConfig } from './SetVariableConfig';
+import { WaitEventConfig } from './WaitEventConfig';
+import { CodeConfig } from './CodeConfig';
+import { NotificationConfig } from './NotificationConfig';
+import { ScheduleTimerConfig } from './ScheduleTimerConfig';
+import { HumanApprovalConfig } from './HumanApprovalConfig';
+import { WhileLoopConfig } from './WhileLoopConfig';
+import { CacheConfig } from './CacheConfig';
+import { RateLimiterConfig } from './RateLimiterConfig';
 
 const getInputSchema = (type: string) => {
   const schemas: Record<string, object> = {
@@ -33,6 +48,21 @@ const getInputSchema = (type: string) => {
     switch: { type: 'object', properties: { expression: { type: 'string', description: 'Value to match against cases' }, cases: { type: 'array', items: { type: 'object', properties: { value: { type: 'string' }, branchId: { type: 'string' } } } } } },
     iterator: { type: 'object', properties: { itemsPath: { type: 'string', description: 'Path to array in input JSON' } } },
     error_handler: { type: 'object', properties: { error: { type: 'string', description: 'Error message from failed node' }, failedNodeId: { type: 'string' }, originalInput: { type: 'any' } } },
+    sub_workflow: { type: 'object', properties: { workflowId: { type: 'string' }, inputMapping: { type: 'object' } } },
+    merge: { type: 'object', properties: { mode: { enum: ['wait_all', 'first'] } } },
+    parallel: { type: 'object', properties: { branches: { type: 'array', items: { type: 'string' } } } },
+    webhook_response: { type: 'object', properties: { statusCode: { type: 'number' }, body: { type: 'any' } } },
+    filter: { type: 'object', properties: { itemsPath: { type: 'string' }, field: { type: 'string' }, operator: { type: 'string' }, value: { type: 'any' } } },
+    aggregator: { type: 'object', properties: { mode: { enum: ['array', 'sum', 'count', 'concat'] } } },
+    set_variable: { type: 'object', properties: { variableName: { type: 'string' }, value: { type: 'any' }, expression: { type: 'string' } } },
+    wait_event: { type: 'object', properties: { eventName: { type: 'string' }, timeoutMs: { type: 'number' } } },
+    code: { type: 'object', properties: { language: { enum: ['javascript', 'typescript'] }, code: { type: 'string' } } },
+    notification: { type: 'object', properties: { channel: { enum: ['email', 'slack', 'discord', 'webhook'] }, recipient: { type: 'string' }, message: { type: 'string' } } },
+    schedule_timer: { type: 'object', properties: { cron: { type: 'string' }, fixedDelayMs: { type: 'number' } } },
+    approval: { type: 'object', properties: { approver: { type: 'string' }, message: { type: 'string' }, timeoutMs: { type: 'number' } } },
+    while_loop: { type: 'object', properties: { field: { type: 'string' }, operator: { type: 'string' }, value: { type: 'any' }, maxIterations: { type: 'number' } } },
+    cache: { type: 'object', properties: { operation: { enum: ['get', 'set', 'delete'] }, key: { type: 'string' }, ttl: { type: 'number' } } },
+    rate_limiter: { type: 'object', properties: { maxRequests: { type: 'number' }, windowMs: { type: 'number' } } },
   };
   return schemas[type] || { type: 'object', properties: { data: { type: 'any' } } };
 };
@@ -47,6 +77,21 @@ const getOutputSchema = (type: string) => {
     switch: { type: 'object', properties: { matchedCase: { type: 'string' }, branch: { type: 'string', description: 'Branch ID to follow' } } },
     iterator: { type: 'object', properties: { currentItem: { type: 'any' }, index: { type: 'number' }, total: { type: 'number' } } },
     error_handler: { type: 'object', properties: { handled: { type: 'boolean' }, error: { type: 'string' }, action: { type: 'string' } } },
+    sub_workflow: { type: 'object', properties: { subWorkflowId: { type: 'string' }, result: { type: 'object' } } },
+    merge: { type: 'object', properties: { merged: { type: 'boolean' }, data: { type: 'any' }, branchCount: { type: 'number' } } },
+    parallel: { type: 'object', properties: { parallelBranches: { type: 'array' } } },
+    webhook_response: { type: 'object', properties: { response: { type: 'object', properties: { statusCode: { type: 'number' }, body: { type: 'any' } } } } },
+    filter: { type: 'object', properties: { filtered: { type: 'array' }, originalCount: { type: 'number' }, filteredCount: { type: 'number' } } },
+    aggregator: { type: 'object', properties: { aggregated: { type: 'any' }, mode: { type: 'string' } } },
+    set_variable: { type: 'object', properties: { variableName: { type: 'string' }, value: { type: 'any' } } },
+    wait_event: { type: 'object', properties: { waitingFor: { type: 'string' }, status: { type: 'string' } } },
+    code: { type: 'object', properties: { result: { type: 'any', description: 'Return value from code' } } },
+    notification: { type: 'object', properties: { delivered: { type: 'boolean' }, channel: { type: 'string' } } },
+    schedule_timer: { type: 'object', properties: { scheduledDelayMs: { type: 'number' }, nextRunAt: { type: 'string' } } },
+    approval: { type: 'object', properties: { status: { type: 'string', enum: ['pending_approval', 'approved', 'rejected'] }, approver: { type: 'string' } } },
+    while_loop: { type: 'object', properties: { loopIteration: { type: 'number' }, loopStopped: { type: 'boolean' }, loopReason: { type: 'string' } } },
+    cache: { type: 'object', properties: { operation: { type: 'string' }, key: { type: 'string' }, hit: { type: 'boolean' }, value: { type: 'any' } } },
+    rate_limiter: { type: 'object', properties: { allowed: { type: 'boolean' }, throttled: { type: 'boolean' }, tokensRemaining: { type: 'number' } } },
   };
   return schemas[type] || { type: 'object', properties: { data: { type: 'any' } } };
 };
@@ -222,6 +267,21 @@ export default function InspectorPanel() {
                     {selectedNode.type === 'transform' && <TransformConfig nodeId={selectedNode.id} data={selectedNode.data} />}
                     {selectedNode.type === 'iterator' && <ForEachConfig nodeId={selectedNode.id} data={selectedNode.data} />}
                     {selectedNode.type === 'error_handler' && <ErrorHandlerConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'sub_workflow' && <SubWorkflowConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'merge' && <MergeConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'parallel' && <ParallelConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'webhook_response' && <WebhookResponseConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'filter' && <FilterConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'aggregator' && <AggregatorConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'set_variable' && <SetVariableConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'wait_event' && <WaitEventConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'code' && <CodeConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'notification' && <NotificationConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'schedule_timer' && <ScheduleTimerConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'approval' && <HumanApprovalConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'while_loop' && <WhileLoopConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'cache' && <CacheConfig nodeId={selectedNode.id} data={selectedNode.data} />}
+                    {selectedNode.type === 'rate_limiter' && <RateLimiterConfig nodeId={selectedNode.id} data={selectedNode.data} />}
 
                     <div className="w-full h-px bg-white/5" />
 

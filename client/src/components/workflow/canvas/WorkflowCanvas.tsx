@@ -41,6 +41,7 @@ import WhileLoopNode from '../nodes/WhileLoopNode';
 import CacheNode from '../nodes/CacheNode';
 import RateLimiterNode from '../nodes/RateLimiterNode';
 import CustomEdge from './CustomEdge';
+import { UndoRedoProvider } from './UndoRedoContext';
 import { MousePointer2 } from 'lucide-react';
 
 const nodeTypes = {
@@ -135,6 +136,12 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
   const [edges, setEdges, onEdgesChange] = useEdgesState(startEdges);
   const { executionId, nodeStatuses } = useAppSelector((state) => state.execution);
   const reactFlowInstance = useReactFlow();
+
+  // Snapshot function for undo/redo — must be after nodes/edges declaration
+  const snapshotFn = React.useCallback(
+    () => takeSnapshot(nodes, edges),
+    [takeSnapshot, nodes, edges]
+  );
 
   // Expose undo/redo/delete to parent component via ref
   React.useEffect(() => {
@@ -310,6 +317,7 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
         nodesConnectable={!isLocked}
         elementsSelectable={!isLocked}
       >
+        <UndoRedoProvider value={snapshotFn}>
         <Background color="#1e293b" gap={16} />
         {nodes.length === 0 && <EmptyState />}
         {showControls && <Controls position="bottom-left" />}
@@ -343,6 +351,7 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
                 }}
             />
         )}
+        </UndoRedoProvider>
       </ReactFlow>
     </div>
   );
