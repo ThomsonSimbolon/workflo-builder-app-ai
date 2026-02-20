@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 
 interface UserPayload {
   role: string;
+  exp?: number;
 }
 
 function parseJwt(token: string): UserPayload | null {
@@ -28,7 +29,8 @@ export function middleware(request: NextRequest) {
   if (token) {
     const decoded = parseJwt(token);
     
-    if (decoded) {
+    // Check if token is valid and NOT expired
+    if (decoded && (!decoded.exp || decoded.exp * 1000 > Date.now())) {
       const role = decoded.role;
 
       // Redirect authenticated users away from auth pages
@@ -57,6 +59,13 @@ export function middleware(request: NextRequest) {
         return NextResponse.redirect(new URL('/dashboard', request.url));
       }
 
+    } else {
+      // Token is invalid or expired — clear it and redirect to login if on protected page
+      if (isDashboardPage || isAdminPage || isEditorPage) {
+        const response = NextResponse.redirect(new URL('/auth/login', request.url));
+        response.cookies.delete('token');
+        return response;
+      }
     }
   } else {
     // If user is NOT logged in

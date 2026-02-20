@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 
 interface UserPayload {
   role: string;
+  exp?: number;
   // Add other properties if needed
 }
 
@@ -27,6 +28,11 @@ export async function getAuthUser() {
 
   const decoded = parseJwt(token.value);
   if (!decoded) return null;
+
+  // Check if token is expired
+  if (decoded.exp && decoded.exp * 1000 <= Date.now()) {
+    return null;
+  }
   
   return { ...decoded, isAuthenticated: true };
 }

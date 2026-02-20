@@ -1,4 +1,4 @@
-import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
+import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { AuthState, User } from '@/types/user';
 import Cookies from 'js-cookie';
 
@@ -14,7 +14,7 @@ const apiCall = async (endpoint: string, data: any) => {
      });
      if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.message || 'Authentication failed');
+         throw new Error(errorData.message || errorData.error || 'Authentication failed');
      }
      return await response.json(); // Expected { user, token }
   } catch (error: any) {
@@ -61,23 +61,6 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
-    loginStart(state) {
-      state.isLoading = true;
-      state.error = null;
-    },
-    loginSuccess(state, action: PayloadAction<{ user: User; token: string }>) {
-      state.isLoading = false;
-      state.user = action.payload.user;
-      state.token = action.payload.token;
-      state.isAuthenticated = true;
-      localStorage.setItem('token', action.payload.token);
-      localStorage.setItem('user', JSON.stringify(action.payload.user));
-      Cookies.set('token', action.payload.token, { expires: 7 });
-    },
-    loginFailure(state, action: PayloadAction<string>) {
-      state.isLoading = false;
-      state.error = action.payload;
-    },
     logout(state) {
       state.user = null;
       state.token = null;
@@ -86,16 +69,34 @@ const authSlice = createSlice({
       localStorage.removeItem('user');
       Cookies.remove('token');
     },
-    // Hydrate state from local storage
+    // Hydrate state from local storage on app mount
     hydrateAuth(state) {
        const token = localStorage.getItem('token');
        const userStr = localStorage.getItem('user');
        if (token && userStr) {
+          // Check if token is still valid (not expired)
+          try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            if (payload.exp && payload.exp * 1000 <= Date.now()) {
+              // Token expired — clear everything instead of restoring
+              localStorage.removeItem('token');
+              localStorage.removeItem('user');
+              Cookies.remove('token');
+              return;
+            }
+          } catch {
+            // Invalid token — clear everything
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            Cookies.remove('token');
+            return;
+          }
+
           state.token = token;
           state.user = JSON.parse(userStr);
           state.isAuthenticated = true;
-          // Ensure cookie is set if valid
-          Cookies.set('token', token, { expires: 7 });
+          // Ensure cookie is synced (1 day = match JWT 24h expiry)
+          Cookies.set('token', token, { expires: 1 });
        }
     }
   },
@@ -112,7 +113,7 @@ const authSlice = createSlice({
       state.token = action.payload.token;
       localStorage.setItem('token', action.payload.token);
       localStorage.setItem('user', JSON.stringify(action.payload.user));
-      Cookies.set('token', action.payload.token, { expires: 7 });
+      Cookies.set('token', action.payload.token, { expires: 1 });
     },);
     builder.addCase(loginUser.rejected, (state, action) => {
       state.isLoading = false;
@@ -131,7 +132,7 @@ const authSlice = createSlice({
       state.token = action.payload.token;
       localStorage.setItem('token', action.payload.token);
       localStorage.setItem('user', JSON.stringify(action.payload.user));
-      Cookies.set('token', action.payload.token, { expires: 7 });
+      Cookies.set('token', action.payload.token, { expires: 1 });
     });
     builder.addCase(registerUser.rejected, (state, action) => {
       state.isLoading = false;
@@ -140,5 +141,5 @@ const authSlice = createSlice({
   }
 });
 
-export const { loginStart, loginSuccess, loginFailure, logout, hydrateAuth } = authSlice.actions;
+export const { logout, hydrateAuth } = authSlice.actions;
 export default authSlice.reducer;

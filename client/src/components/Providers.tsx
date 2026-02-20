@@ -5,6 +5,7 @@ import { Provider } from 'react-redux';
 import { makeStore } from '@/lib/store/store';
 import { ReactFlowProvider } from 'reactflow';
 import ToastContainer from '@/components/ui/ToastContainer';
+import { AuthInitializer } from '@/components/AuthInitializer';
 
 export default function Providers({
   children,
@@ -17,6 +18,7 @@ export default function Providers({
     // ReactFlowProvider is required for useReactFlow hook which is used in the Canvas
     <ReactFlowProvider>
       <Provider store={store}>
+        <AuthInitializer />
         {children}
         <ToastContainer />
       </Provider>

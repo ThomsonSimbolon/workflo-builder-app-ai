@@ -13,6 +13,7 @@ export const config = {
     port: parseInt(process.env.DB_PORT || '3306', 10),
   },
   jwtSecret: process.env.JWT_SECRET || 'dev_secret_key_123',
+  jwtExpiresIn: '24h' as const,
   redis: {
     host: process.env.REDIS_HOST || 'localhost',
     port: parseInt(process.env.REDIS_PORT || '6379', 10),
