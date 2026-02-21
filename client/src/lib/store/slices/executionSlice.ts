@@ -7,7 +7,7 @@ interface ExecutionState {
   status: 'IDLE' | 'RUNNING' | 'COMPLETED' | 'FAILED';
   nodeStatuses: Record<string, NodeExecutionStatus>;
   logs: { message: string; timestamp: Date }[];
-  history: { id: string; status: string; createdAt: string; triggerType: string }[];
+  history: { id: string; status: string; createdAt: string; triggerType: string; startedAt?: string; completedAt?: string }[];
 }
 
 const initialState: ExecutionState = {

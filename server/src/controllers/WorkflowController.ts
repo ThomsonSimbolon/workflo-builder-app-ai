@@ -82,7 +82,6 @@ export const getWorkflow = async (req: Request, res: Response) => {
       return;
     }
 
-    // Also fetch the current draft if exists, or the active version if no draft?
     // Usually we want the latest editable version (Draft)
     const draftVersion = await WorkflowVersion.findOne({
       where: { workflowId: id, status: 'DRAFT' },

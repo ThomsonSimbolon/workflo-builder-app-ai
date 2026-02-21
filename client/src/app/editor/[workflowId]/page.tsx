@@ -22,6 +22,15 @@ function EditorContent({ workflowId }: { workflowId: string }) {
   const { getNodes, getEdges } = useReactFlow();
   const { inspectorOpen } = useAppSelector((state) => state.ui);
   const { currentWorkflow, currentVersion: versionState } = useAppSelector((state) => state.workflow);
+  const { user } = useAppSelector((state) => state.auth);
+
+  // Role guard: only ADMIN and EDITOR can access the editor
+  React.useEffect(() => {
+    if (user && user.role !== 'ADMIN' && user.role !== 'EDITOR') {
+      dispatch(addToast({ type: 'error', message: 'You do not have permission to access the editor' }));
+      router.replace('/dashboard');
+    }
+  }, [user, router, dispatch]);
   const [isRunning, setIsRunning] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [showMiniMap, setShowMiniMap] = React.useState(true);

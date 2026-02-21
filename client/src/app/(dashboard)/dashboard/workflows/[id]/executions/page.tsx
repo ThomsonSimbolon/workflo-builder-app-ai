@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useDispatch, useSelector } from 'react-redux';
 import Link from 'next/link';
-import { ArrowLeft, Clock, Lock, AlertCircle, CheckCircle2, XCircle, Timer, Play } from 'lucide-react';
+import { ArrowLeft, Clock, Lock, AlertCircle, CheckCircle2, XCircle, Timer, Play, Loader2 } from 'lucide-react';
 import { fetchExecutions } from '@/lib/store/slices/executionSlice';
+import { addToast } from '@/lib/store/slices/uiSlice';
 import { RootState, AppDispatch } from '@/lib/store/store';
 
 function formatTimeAgo(dateString: string) {
@@ -32,6 +33,7 @@ export default function ExecutionHistoryPage() {
   const role = user?.role || 'VIEWER';
   const canExecute = role === 'ADMIN' || role === 'EDITOR' || role === 'EXECUTOR';
   const isViewer = role === 'VIEWER';
+  const [triggering, setTriggering] = useState(false);
 
   useEffect(() => {
     if (workflowId) {
@@ -59,10 +61,12 @@ export default function ExecutionHistoryPage() {
             <div className="flex items-center gap-3">
               {canExecute && (
                 <button
+                  disabled={triggering}
                   onClick={async () => {
+                    setTriggering(true);
                     try {
                       const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5065';
-                      await fetch(`${API_BASE_URL}/api/executions/${workflowId}/trigger`, {
+                      const res = await fetch(`${API_BASE_URL}/api/executions/${workflowId}/trigger`, {
                         method: 'POST',
                         headers: {
                           'Content-Type': 'application/json',
@@ -70,15 +74,22 @@ export default function ExecutionHistoryPage() {
                         },
                         body: JSON.stringify({ triggerType: 'MANUAL' }),
                       });
+                      if (!res.ok) {
+                        const errData = await res.json().catch(() => ({}));
+                        throw new Error(errData.message || errData.error || 'Failed to trigger');
+                      }
+                      dispatch(addToast({ type: 'success', message: 'Execution triggered successfully' }));
                       dispatch(fetchExecutions(workflowId));
-                    } catch (err) {
-                      console.error('Failed to trigger execution:', err);
+                    } catch (err: any) {
+                      dispatch(addToast({ type: 'error', message: err.message || 'Failed to trigger execution' }));
+                    } finally {
+                      setTriggering(false);
                     }
                   }}
-                  className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-all hover:bg-blue-500 shadow-lg shadow-blue-500/20"
+                  className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-all hover:bg-blue-500 shadow-lg shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <Play className="h-4 w-4" />
-                  Trigger Execution
+                  {triggering ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                  {triggering ? 'Triggering...' : 'Trigger Execution'}
                 </button>
               )}
               {isViewer && (
@@ -131,8 +142,11 @@ export default function ExecutionHistoryPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-slate-500 font-mono">
-                         {/* Duration placeholders if not available in history object yet */}
-                         --
+                         {execution.startedAt && execution.completedAt
+                           ? `${((new Date(execution.completedAt).getTime() - new Date(execution.startedAt).getTime()) / 1000).toFixed(1)}s`
+                           : execution.status === 'RUNNING'
+                             ? 'Running...'
+                             : '--'}
                       </td>
                     </tr>
                   ))}
@@ -152,6 +166,7 @@ function StatusBadge({ status }: { status: string }) {
     COMPLETED: 'bg-green-500/10 text-green-400 border-green-500/20',
     FAILED: 'bg-red-500/10 text-red-400 border-red-500/20',
     RUNNING: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
+    PENDING: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20',
     IDLE: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
   };
 
@@ -159,6 +174,7 @@ function StatusBadge({ status }: { status: string }) {
     COMPLETED: <CheckCircle2 className="h-3 w-3" />,
     FAILED: <XCircle className="h-3 w-3" />,
     RUNNING: <Timer className="h-3 w-3 animate-pulse" />,
+    PENDING: <Clock className="h-3 w-3 animate-pulse" />,
     IDLE: <Clock className="h-3 w-3" />,
   };
 

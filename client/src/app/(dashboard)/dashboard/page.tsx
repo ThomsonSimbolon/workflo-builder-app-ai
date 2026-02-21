@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Plus, Boxes, Lock, Clock, Play, Loader2 } from 'lucide-react';
-import { useSelector } from 'react-redux';
-import { RootState } from '@/lib/store/store';
+import { useSelector, useDispatch } from 'react-redux';
+import { RootState, AppDispatch } from '@/lib/store/store';
 import { useEffect, useState } from 'react';
+import { addToast } from '@/lib/store/slices/uiSlice';
 import ViewerInfoBanner from '@/components/dashboard/ViewerInfoBanner';
 import EmptyState from '@/components/dashboard/EmptyState';
 import DashboardHeader from '@/components/dashboard/DashboardHeader';
@@ -20,9 +21,11 @@ interface WorkflowItem {
 
 export default function DashboardPage() {
   const router = useRouter();
+  const dispatch = useDispatch<AppDispatch>();
   const { user, token } = useSelector((state: RootState) => state.auth);
   const [workflows, setWorkflows] = useState<WorkflowItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [runningWorkflowId, setRunningWorkflowId] = useState<string | null>(null);
 
   // Create Workflow Modal
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -104,7 +107,13 @@ export default function DashboardPage() {
         <header className="mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold text-white">Workflows</h1>
-            <p className="text-slate-400">Manage and orchestrate your business logic</p>
+            <p className="text-slate-400">
+              {isEditor
+                ? 'Manage and orchestrate your business logic'
+                : role === 'EXECUTOR'
+                  ? 'Run workflows and monitor executions'
+                  : 'Monitor workflow execution status'}
+            </p>
           </div>
           {isEditor && (
             <button
@@ -176,7 +185,7 @@ export default function DashboardPage() {
                       <span>{updatedAt}</span>
                     </div>
                     {isViewer && (
-                      <p className="mt-1 text-xs text-slate-500">Monitoring enabled</p>
+                      <p className="mt-1 text-xs text-slate-500">Read-only access</p>
                     )}
                   </div>
                 </>
@@ -207,16 +216,19 @@ export default function DashboardPage() {
                 return (
                   <div
                     key={workflow.id}
-                    className="relative flex flex-col gap-4 rounded-xl border border-white/5 bg-slate-900/50 p-6 cursor-default"
+                    className="group relative flex flex-col gap-4 rounded-xl border border-white/5 bg-slate-900/50 p-6 cursor-default transition-all hover:border-slate-700 hover:bg-slate-900 hover:shadow-md"
                   >
                     {CardContent}
                     <div className="mt-2 border-t border-white/5 pt-4 flex gap-2">
                       {canTrigger && (
+                        status === 'Active' ? (
                         <button
+                          disabled={runningWorkflowId === workflow.id}
                           onClick={async () => {
+                            setRunningWorkflowId(workflow.id);
                             try {
                               const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5065';
-                              await fetch(`${API_BASE_URL}/api/executions/${workflow.id}/trigger`, {
+                              const res = await fetch(`${API_BASE_URL}/api/executions/${workflow.id}/trigger`, {
                                 method: 'POST',
                                 headers: {
                                   'Content-Type': 'application/json',
@@ -224,15 +236,28 @@ export default function DashboardPage() {
                                 },
                                 body: JSON.stringify({ triggerType: 'MANUAL' }),
                               });
-                            } catch (err) {
-                              console.error('Failed to trigger:', err);
+                              if (!res.ok) {
+                                const errData = await res.json().catch(() => ({}));
+                                throw new Error(errData.message || errData.error || 'Failed to trigger workflow');
+                              }
+                              dispatch(addToast({ type: 'success', message: `Workflow "${workflow.name}" triggered successfully` }));
+                            } catch (err: any) {
+                              dispatch(addToast({ type: 'error', message: err.message || 'Failed to trigger workflow' }));
+                            } finally {
+                              setRunningWorkflowId(null);
                             }
                           }}
-                          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-all hover:bg-blue-500"
+                          className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-all hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          <Play className="h-4 w-4" />
-                          Run
+                          {runningWorkflowId === workflow.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                          {runningWorkflowId === workflow.id ? 'Running...' : 'Run'}
                         </button>
+                        ) : (
+                        <span className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-800/30 px-4 py-2 text-sm font-medium text-slate-500 cursor-not-allowed">
+                          <Lock className="h-3.5 w-3.5" />
+                          Not Published
+                        </span>
+                        )
                       )}
                       <Link
                         href={`/dashboard/workflows/${workflow.id}/executions`}
