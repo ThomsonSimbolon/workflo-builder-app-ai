@@ -8,6 +8,7 @@ import {
   Settings, 
   Shield, 
   Activity,
+  Bell,
   LogOut,
   Layers,
   LucideIcon
@@ -60,6 +61,7 @@ export function AdminSidebar() {
                 group: 'System',
                 items: [
                     { href: '/admin/audit-logs', label: 'Audit Logs', icon: Shield },
+                    { href: '/admin/notifications', label: 'Notifications', icon: Bell },
                     { href: '/admin/settings', label: 'Settings', icon: Settings },
                 ]
             }

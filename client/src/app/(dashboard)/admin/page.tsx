@@ -41,14 +41,25 @@ export default function AdminPage() {
       return <div className="p-8 text-center text-red-400">Error: {error}</div>;
   }
 
+  // ── Compute KPI deltas ──
+  // Executions delta: compare 24h count to the previous 24h window
+  const exec24h = stats?.executionsCount24h || 0;
+  const exec48h = stats?.executionsCount48h || 0;
+  const execPrev24h = exec48h - exec24h; // executions in the 24-48h ago window
+  const execDelta = execPrev24h > 0 ? Math.round(((exec24h - execPrev24h) / execPrev24h) * 100) : (exec24h > 0 ? 100 : 0);
+
+  // Generate sparkline data from execution trend
+  const trendSparkline = (stats?.executionTrend || []).map((d: any) => ({ value: d.total }));
+  const completedSparkline = (stats?.executionTrend || []).map((d: any) => ({ value: d.completed }));
+
   const KPI_DATA = [
     { 
         title: 'Active Users', 
         value: stats?.usersCount?.toLocaleString() || '0', 
-        change: 0, // Delta not implemented yet
+        change: 0,
         trend: 'up' as const,
         label: 'users',
-        data: [] // Sparkline data not implemented yet
+        data: [] as { value: number }[]
     },
     { 
         title: 'Total Workflows', 
@@ -56,15 +67,15 @@ export default function AdminPage() {
         change: 0, 
         trend: 'up' as const,
         label: 'workflows',
-        data: [] 
+        data: [] as { value: number }[]
     },
     { 
         title: 'Executions (24h)', 
         value: stats?.executionsCount24h?.toLocaleString() || '0', 
-        change: 0, 
-        trend: 'up' as const,
+        change: Math.abs(execDelta),
+        trend: (execDelta >= 0 ? 'up' : 'down') as 'up' | 'down',
         label: 'executions',
-        data: [] 
+        data: trendSparkline
     },
     { 
         title: 'Success Rate', 
@@ -72,7 +83,7 @@ export default function AdminPage() {
         change: 0, 
         trend: 'up' as const,
         label: 'success',
-        data: [] 
+        data: completedSparkline
     },
     { 
       title: 'Avg. Latency', 
@@ -80,7 +91,7 @@ export default function AdminPage() {
       change: 0, 
       trend: 'down' as const,
       label: 'latency',
-      data: []
+      data: [] as { value: number }[]
     },
     { 
       title: 'Active Nodes', 
@@ -88,7 +99,7 @@ export default function AdminPage() {
       change: 0, 
       trend: 'up' as const,
       label: 'nodes',
-      data: []
+      data: [] as { value: number }[]
     }
   ];
 
@@ -123,7 +134,11 @@ export default function AdminPage() {
 
       {/* 3. Charts Section */}
       <div className="min-h-[400px] h-auto lg:h-[400px]">
-         <DashboardCharts />
+         <DashboardCharts 
+           executionTrend={stats?.executionTrend}
+           roleDistribution={stats?.roleDistribution}
+           statusDistribution={stats?.statusDistribution}
+         />
       </div>
 
       {/* 4. Recent Activity / System Logs (Dense) */}

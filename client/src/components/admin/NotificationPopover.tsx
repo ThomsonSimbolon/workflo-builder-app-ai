@@ -5,11 +5,11 @@ import { Check, Info, AlertTriangle, AlertCircle, X, Bell } from 'lucide-react';
 import Link from 'next/link';
 
 export interface Notification {
-  id: number;
+  id: string;
   title: string;
   message: string;
   type: 'success' | 'warning' | 'error' | 'info';
-  time: string;
+  createdAt: string;
   read: boolean;
 }
 
@@ -17,7 +17,7 @@ interface NotificationPopoverProps {
   notifications: Notification[];
   onClose: () => void;
   onMarkAllRead: () => void;
-  onDismiss: (id: number) => void;
+  onDismiss: (id: string) => void;
 }
 
 const TYPE_STYLES = {
@@ -116,7 +116,7 @@ export function NotificationPopover({ notifications, onClose, onMarkAllRead, onD
                       <h4 className={`text-sm font-medium truncate ${!n.read ? 'text-slate-200' : 'text-slate-400'}`}>
                         {n.title}
                       </h4>
-                      <span className="text-[10px] text-slate-500 whitespace-nowrap flex-shrink-0">{n.time}</span>
+                      <span className="text-[10px] text-slate-500 whitespace-nowrap flex-shrink-0">{new Date(n.createdAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">{n.message}</p>
                   </div>

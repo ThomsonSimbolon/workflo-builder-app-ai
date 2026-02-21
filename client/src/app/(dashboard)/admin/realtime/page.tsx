@@ -1,168 +1,241 @@
 'use client';
 
-import { Card } from '@/components/ui/Card';
-import { Activity, Zap, Server, Clock, CheckCircle, XCircle } from 'lucide-react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { useSelector } from 'react-redux';
+import { RootState } from '@/lib/store/store';
+import { getSocket, connectSocket } from '@/lib/socket';
+import {
+  Activity,
+  Zap,
+  AlertTriangle,
+  Clock,
+  Server,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
 
-const LIVE_DATA = Array.from({ length: 20 }, (_, i) => ({
-  time: `${10 + Math.floor(i / 60)}:${(i % 60).toString().padStart(2, '0')}:${(Math.floor(Math.random() * 60)).toString().padStart(2, '0')}`,
-  execs: Math.floor(Math.random() * 50) + 20,
-  errors: Math.floor(Math.random() * 5),
-}));
+interface LiveStats {
+  throughput: number;
+  activeExecutions: number;
+  errorRate: number;
+  avgLatency: number;
+  timestamp: string;
+}
 
-const EXECUTIONS = [
-    { id: 'exec_8fa92b', workflow: 'User Onboarding', status: 'completed', time: '2s ago', duration: '120ms' },
-    { id: 'exec_7c21ad', workflow: 'Data Sync', status: 'running', time: '5s ago', duration: '---' },
-    { id: 'exec_3b11cf', workflow: 'Email Burst', status: 'completed', time: '12s ago', duration: '450ms' },
-    { id: 'exec_9a00de', workflow: 'Payment Process', status: 'failed', time: '24s ago', duration: '890ms' },
-    { id: 'exec_1d44ef', workflow: 'Report Gen', status: 'completed', time: '30s ago', duration: '2.1s' },
-];
+interface ExecutionEvent {
+  id: string;
+  executionId: string;
+  type: string;
+  data: any;
+  timestamp: string;
+}
 
 export default function RealtimePage() {
+  const { token } = useSelector((state: RootState) => state.auth);
+  const [connected, setConnected] = useState(false);
+  const [liveStats, setLiveStats] = useState<LiveStats | null>(null);
+  const [chartData, setChartData] = useState<{ time: string; throughput: number; errorRate: number }[]>([]);
+  const [executionEvents, setExecutionEvents] = useState<ExecutionEvent[]>([]);
+  const socketRef = useRef<any>(null);
+
+  const addChartPoint = useCallback((stats: LiveStats) => {
+    const time = new Date(stats.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    setChartData(prev => {
+      const newData = [...prev, { time, throughput: stats.throughput, errorRate: stats.errorRate }];
+      return newData.slice(-20); // Keep last 20 points
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+
+    const socket = getSocket(token);
+    socketRef.current = socket;
+
+    if (socket) {
+      connectSocket();
+
+      socket.on('connect', () => {
+        setConnected(true);
+      });
+
+      socket.on('disconnect', () => {
+        setConnected(false);
+      });
+
+      socket.on('admin:stats', (stats: LiveStats) => {
+        setLiveStats(stats);
+        addChartPoint(stats);
+      });
+
+      socket.on('admin:execution-event', (event: ExecutionEvent) => {
+        setExecutionEvents(prev => [event, ...prev].slice(0, 50));
+      });
+
+      socket.on('admin:recent-events', (events: ExecutionEvent[]) => {
+        setExecutionEvents(events);
+      });
+    }
+
+    return () => {
+      if (socket) {
+        socket.off('admin:stats');
+        socket.off('admin:execution-event');
+        socket.off('admin:recent-events');
+      }
+    };
+  }, [token, addChartPoint]);
+
+  const getEventColor = (type: string) => {
+    if (type.includes('complete')) return 'text-green-400';
+    if (type.includes('failed') || type.includes('error')) return 'text-red-400';
+    if (type.includes('start')) return 'text-blue-400';
+    return 'text-gray-400';
+  };
+
+  const getEventBadge = (type: string) => {
+    if (type.includes('complete')) return 'bg-green-500/20 text-green-400 border-green-500/30';
+    if (type.includes('failed') || type.includes('error')) return 'bg-red-500/20 text-red-400 border-red-500/30';
+    if (type.includes('start')) return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
+    return 'bg-gray-500/20 text-gray-400 border-gray-500/30';
+  };
+
   return (
-    <div className="space-y-6 max-w-[1600px] mx-auto">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex items-center justify-between">
         <div>
-           <h1 className="text-2xl font-bold text-white">Real-time Monitoring</h1>
-           <p className="text-slate-400 text-sm">Live system performance and execution tracking.</p>
+          <h1 className="text-2xl font-bold text-white">Real-time Monitoring</h1>
+          <p className="text-gray-400 mt-1">Live system performance and execution data</p>
         </div>
-        <div className="flex items-center gap-2">
-           <span className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-500/10 text-green-400 text-xs font-medium border border-green-500/20">
-              <Activity className="w-4 h-4 animate-pulse" />
-              Live Stream Active
-           </span>
+        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium ${
+          connected
+            ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+            : 'bg-red-500/20 text-red-400 border border-red-500/30'
+        }`}>
+          {connected ? <Wifi size={14} /> : <WifiOff size={14} />}
+          {connected ? 'Connected' : 'Disconnected'}
         </div>
       </div>
 
-      {/* Live Stats */}
+      {/* Live Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <Card className="bg-slate-900/50 border-white/5 p-4 flex items-center justify-between">
-              <div>
-                  <div className="text-slate-400 text-sm font-medium">Active Executions</div>
-                  <div className="text-2xl font-bold text-white mt-1">42</div>
-              </div>
-              <div className="p-3 rounded-lg bg-blue-500/10 text-blue-400">
-                  <Zap className="w-6 h-6" />
-              </div>
-          </Card>
-          <Card className="bg-slate-900/50 border-white/5 p-4 flex items-center justify-between">
-              <div>
-                  <div className="text-slate-400 text-sm font-medium">Throughput</div>
-                  <div className="text-2xl font-bold text-white mt-1">1,205 <span className="text-sm font-normal text-slate-500">/min</span></div>
-              </div>
-              <div className="p-3 rounded-lg bg-green-500/10 text-green-400">
-                  <Activity className="w-6 h-6" />
-              </div>
-          </Card>
-          <Card className="bg-slate-900/50 border-white/5 p-4 flex items-center justify-between">
-              <div>
-                  <div className="text-slate-400 text-sm font-medium">Avg Latency</div>
-                  <div className="text-2xl font-bold text-white mt-1">45ms</div>
-              </div>
-              <div className="p-3 rounded-lg bg-yellow-500/10 text-yellow-400">
-                  <Clock className="w-6 h-6" />
-              </div>
-          </Card>
-          <Card className="bg-slate-900/50 border-white/5 p-4 flex items-center justify-between">
-              <div>
-                  <div className="text-slate-400 text-sm font-medium">Error Rate</div>
-                  <div className="text-2xl font-bold text-white mt-1">0.12%</div>
-              </div>
-              <div className="p-3 rounded-lg bg-red-500/10 text-red-400">
-                  <Server className="w-6 h-6" />
-              </div>
-          </Card>
+        <div className="bg-[#1e1e2e] border border-[#2e2e3e] rounded-xl p-5">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="p-2 bg-blue-500/20 rounded-lg">
+              <Zap size={18} className="text-blue-400" />
+            </div>
+            <span className="text-gray-400 text-sm">Throughput</span>
+          </div>
+          <p className="text-2xl font-bold text-white">
+            {liveStats ? `${liveStats.throughput}/hr` : '—'}
+          </p>
+        </div>
+
+        <div className="bg-[#1e1e2e] border border-[#2e2e3e] rounded-xl p-5">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="p-2 bg-green-500/20 rounded-lg">
+              <Activity size={18} className="text-green-400" />
+            </div>
+            <span className="text-gray-400 text-sm">Active Executions</span>
+          </div>
+          <p className="text-2xl font-bold text-white">
+            {liveStats ? liveStats.activeExecutions : '—'}
+          </p>
+        </div>
+
+        <div className="bg-[#1e1e2e] border border-[#2e2e3e] rounded-xl p-5">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="p-2 bg-red-500/20 rounded-lg">
+              <AlertTriangle size={18} className="text-red-400" />
+            </div>
+            <span className="text-gray-400 text-sm">Error Rate</span>
+          </div>
+          <p className="text-2xl font-bold text-white">
+            {liveStats ? `${liveStats.errorRate}%` : '—'}
+          </p>
+        </div>
+
+        <div className="bg-[#1e1e2e] border border-[#2e2e3e] rounded-xl p-5">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="p-2 bg-purple-500/20 rounded-lg">
+              <Clock size={18} className="text-purple-400" />
+            </div>
+            <span className="text-gray-400 text-sm">Avg Latency</span>
+          </div>
+          <p className="text-2xl font-bold text-white">
+            {liveStats ? `${liveStats.avgLatency}ms` : '—'}
+          </p>
+        </div>
       </div>
 
-      {/* Main Chart */}
-      <Card className="p-6 bg-slate-900/50 border-white/5 backdrop-blur-sm">
-          <h3 className="font-bold text-slate-200 mb-6">Traffic Volume (Last 30 mins)</h3>
-          <div className="h-[300px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={LIVE_DATA}>
-                    <defs>
-                        <linearGradient id="colorExecs" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                        </linearGradient>
-                        <linearGradient id="colorErrors" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
-                            <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
-                        </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
-                    <XAxis dataKey="time" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
-                    <Tooltip 
-                        contentStyle={{ backgroundColor: '#0f172a', borderColor: 'rgba(255,255,255,0.1)', color: '#f1f5f9' }}
-                        itemStyle={{ color: '#f1f5f9' }}
-                    />
-                    <Area type="monotone" dataKey="execs" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorExecs)" />
-                    <Area type="monotone" dataKey="errors" stroke="#ef4444" strokeWidth={2} fillOpacity={1} fill="url(#colorErrors)" />
-                </AreaChart>
-            </ResponsiveContainer>
+      {/* Traffic Chart */}
+      <div className="bg-[#1e1e2e] border border-[#2e2e3e] rounded-xl p-6">
+        <h2 className="text-lg font-semibold text-white mb-4">Traffic Volume</h2>
+        {chartData.length > 0 ? (
+          <ResponsiveContainer width="100%" height={300}>
+            <LineChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#2e2e3e" />
+              <XAxis dataKey="time" stroke="#6b7280" fontSize={12} />
+              <YAxis stroke="#6b7280" fontSize={12} />
+              <Tooltip
+                contentStyle={{ backgroundColor: '#1e1e2e', border: '1px solid #2e2e3e', borderRadius: '8px' }}
+                labelStyle={{ color: '#9ca3af' }}
+              />
+              <Line type="monotone" dataKey="throughput" stroke="#3b82f6" strokeWidth={2} dot={false} name="Throughput/hr" />
+              <Line type="monotone" dataKey="errorRate" stroke="#ef4444" strokeWidth={2} dot={false} name="Error Rate %" />
+            </LineChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className="flex items-center justify-center h-[300px] text-gray-500">
+            <div className="text-center">
+              <Server size={40} className="mx-auto mb-3 opacity-50" />
+              <p>Waiting for data...</p>
+              <p className="text-sm mt-1">Chart will populate as stats arrive</p>
+            </div>
           </div>
-      </Card>
+        )}
+      </div>
 
-      {/* Live Stream */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Card className="p-0 overflow-hidden bg-slate-900/50 border-white/5 backdrop-blur-sm">
-            <div className="p-4 border-b border-white/5 flex items-center justify-between">
-                <h3 className="font-bold text-slate-200">Live Execution Stream</h3>
-                <span className="text-xs text-blue-400 font-mono">Syncing...</span>
+      {/* Live Execution Stream */}
+      <div className="bg-[#1e1e2e] border border-[#2e2e3e] rounded-xl p-6">
+        <h2 className="text-lg font-semibold text-white mb-4">Execution Stream</h2>
+        {executionEvents.length > 0 ? (
+          <div className="space-y-2 max-h-[400px] overflow-y-auto">
+            {executionEvents.map((event) => (
+              <div key={event.id} className="flex items-center justify-between px-4 py-3 bg-[#16161e] rounded-lg border border-[#2e2e3e]">
+                <div className="flex items-center gap-3">
+                  <span className={`px-2 py-0.5 text-xs font-mono rounded border ${getEventBadge(event.type)}`}>
+                    {event.type}
+                  </span>
+                  <span className="text-gray-300 text-sm font-mono">
+                    {event.executionId?.substring(0, 8)}...
+                  </span>
+                </div>
+                <span className="text-gray-500 text-xs">
+                  {new Date(event.timestamp).toLocaleTimeString('id-ID')}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center justify-center h-[200px] text-gray-500">
+            <div className="text-center">
+              <Activity size={32} className="mx-auto mb-2 opacity-50" />
+              <p className="text-sm">No execution events yet</p>
+              <p className="text-xs mt-1">Events will appear here in real-time</p>
             </div>
-            <div className="divide-y divide-white/5">
-                {EXECUTIONS.map((exec) => (
-                    <div key={exec.id} className="p-4 flex items-center justify-between hover:bg-white/5 transition-colors">
-                        <div className="flex items-center gap-3">
-                            {exec.status === 'completed' && <CheckCircle className="w-4 h-4 text-green-400" />}
-                            {exec.status === 'failed' && <XCircle className="w-4 h-4 text-red-400" />}
-                            {exec.status === 'running' && <Activity className="w-4 h-4 text-blue-400 animate-spin" />}
-                            <div>
-                                <div className="text-sm font-medium text-slate-200">{exec.workflow}</div>
-                                <div className="text-xs text-slate-500 font-mono">{exec.id}</div>
-                            </div>
-                        </div>
-                        <div className="text-right">
-                             <div className={`text-sm font-medium ${exec.status === 'completed' ? 'text-green-400' : exec.status === 'failed' ? 'text-red-400' : 'text-blue-400'}`}>
-                                {exec.status.charAt(0).toUpperCase() + exec.status.slice(1)}
-                             </div>
-                             <div className="text-xs text-slate-500">{exec.duration}</div>
-                        </div>
-                    </div>
-                ))}
-            </div>
-          </Card>
-
-          <Card className="p-0 overflow-hidden bg-slate-900/50 border-white/5 backdrop-blur-sm">
-             <div className="p-4 border-b border-white/5">
-                <h3 className="font-bold text-slate-200">Worker Nodes Status</h3>
-             </div>
-             <div className="p-4 space-y-4">
-                {[
-                    { id: 'worker-01', ip: '10.0.0.4', load: 45, status: 'Online' },
-                    { id: 'worker-02', ip: '10.0.0.5', load: 82, status: 'Busy' },
-                    { id: 'worker-03', ip: '10.0.0.6', load: 12, status: 'Idle' },
-                ].map((worker) => (
-                    <div key={worker.id} className="flex items-center justify-between">
-                         <div>
-                             <div className="text-sm font-medium text-slate-200">{worker.id}</div>
-                             <div className="text-xs text-slate-500">{worker.ip}</div>
-                         </div>
-                         <div className="flex items-center gap-4">
-                             <div className="w-24 h-2 bg-slate-800 rounded-full overflow-hidden">
-                                 <div 
-                                    className={`h-full rounded-full ${worker.load > 80 ? 'bg-red-500' : worker.load > 40 ? 'bg-blue-500' : 'bg-green-500'}`} 
-                                    style={{ width: `${worker.load}%` }}
-                                 />
-                             </div>
-                             <span className="text-xs font-mono text-slate-400 w-8 text-right">{worker.load}%</span>
-                         </div>
-                    </div>
-                ))}
-             </div>
-          </Card>
+          </div>
+        )}
       </div>
     </div>
   );

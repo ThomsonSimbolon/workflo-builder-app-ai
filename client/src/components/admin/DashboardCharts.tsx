@@ -15,139 +15,149 @@ import {
     BarChart,
     Bar
 } from 'recharts';
-import { BarChart3, PieChart as PieChartIcon, TrendingUp } from 'lucide-react';
 
-// ─────────────────────────────────────────────────────
-// All data below is SAMPLE / PLACEHOLDER only.
-// Will be replaced with API-backed data in a future phase.
-// ─────────────────────────────────────────────────────
+// ── Color palettes ──
+const ROLE_COLORS: Record<string, string> = {
+    ADMIN: '#3b82f6',
+    EDITOR: '#8b5cf6',
+    EXECUTOR: '#10b981',
+    VIEWER: '#f59e0b',
+};
 
-const SAMPLE_USAGE_DATA = [
-    { name: 'Mon', active: 4000, new: 2400 },
-    { name: 'Tue', active: 3000, new: 1398 },
-    { name: 'Wed', active: 2000, new: 9800 },
-    { name: 'Thu', active: 2780, new: 3908 },
-    { name: 'Fri', active: 1890, new: 4800 },
-    { name: 'Sat', active: 2390, new: 3800 },
-    { name: 'Sun', active: 3490, new: 4300 },
-];
+const STATUS_COLORS: Record<string, string> = {
+    COMPLETED: '#10b981',
+    FAILED: '#ef4444',
+    RUNNING: '#3b82f6',
+    PENDING: '#f59e0b',
+};
 
-const SAMPLE_ROLE_DATA = [
-    { name: 'Admin', value: 5, color: '#3b82f6' },
-    { name: 'Editor', value: 15, color: '#8b5cf6' },
-    { name: 'Executor', value: 45, color: '#10b981' },
-    { name: 'Viewer', value: 35, color: '#f59e0b' },
-];
-
-const SAMPLE_EXECUTION_DATA = [
-    { name: 'Success', value: 85, color: '#10b981' },
-    { name: 'Failed', value: 10, color: '#ef4444' },
-    { name: 'Running', value: 5, color: '#3b82f6' },
-];
-
-/**
- * Reusable "Sample Data" badge overlay
- */
-function SampleDataBadge() {
-    return (
-        <div className="absolute top-4 right-4 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-            <span className="text-[10px] font-semibold text-amber-400 uppercase tracking-wider">Sample Data</span>
-        </div>
-    );
+interface DashboardChartsProps {
+    executionTrend?: { date: string; day: string; completed: number; failed: number; total: number }[];
+    roleDistribution?: { role: string; count: string | number }[];
+    statusDistribution?: { status: string; count: string | number }[];
 }
 
-export function DashboardCharts() {
+export function DashboardCharts({ executionTrend = [], roleDistribution = [], statusDistribution = [] }: DashboardChartsProps) {
+    // Transform role data for PieChart
+    const roleData = roleDistribution.map(r => ({
+        name: r.role,
+        value: parseInt(String(r.count)),
+        color: ROLE_COLORS[r.role] || '#64748b'
+    }));
+
+    // Transform status data for BarChart
+    const statusData = statusDistribution.map(s => ({
+        name: s.status,
+        value: parseInt(String(s.count)),
+        color: STATUS_COLORS[s.status] || '#64748b'
+    }));
+
+    const totalUsers = roleData.reduce((sum, r) => sum + r.value, 0);
+
     return (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-full">
-            {/* Main Area Chart */}
+            {/* Main Area Chart — Execution Trend (7 days) */}
             <Card className="lg:col-span-2 p-6 bg-slate-900/50 border-white/5 backdrop-blur-sm min-h-[300px] flex flex-col relative">
-                <SampleDataBadge />
-                <h3 className="text-lg font-bold text-white mb-6">User Activity Trends</h3>
-                <div className="flex-1 w-full min-h-[250px] opacity-50">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <AreaChart data={SAMPLE_USAGE_DATA}>
-                            <defs>
-                                <linearGradient id="colorActive" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
-                                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                                </linearGradient>
-                                <linearGradient id="colorNew" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3}/>
-                                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0}/>
-                                </linearGradient>
-                            </defs>
-                            <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} vertical={false} />
-                            <XAxis dataKey="name" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
-                            <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value / 1000}k`} />
-                            <Tooltip 
-                                contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#f8fafc' }}
-                                itemStyle={{ color: '#f8fafc' }}
-                            />
-                            <Area type="monotone" dataKey="active" stroke="#3b82f6" fillOpacity={1} fill="url(#colorActive)" strokeWidth={2} />
-                            <Area type="monotone" dataKey="new" stroke="#8b5cf6" fillOpacity={1} fill="url(#colorNew)" strokeWidth={2} />
-                        </AreaChart>
-                    </ResponsiveContainer>
-                </div>
-                {/* Coming Soon overlay text */}
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="flex flex-col items-center gap-2 opacity-60">
-                        <TrendingUp className="w-8 h-8 text-slate-500" />
-                        <span className="text-xs text-slate-500 font-medium">Live data coming soon</span>
-                    </div>
+                <h3 className="text-lg font-bold text-white mb-6">Execution Trend (7 Days)</h3>
+                <div className="flex-1 w-full min-h-[250px]">
+                    {executionTrend.length > 0 ? (
+                        <ResponsiveContainer width="100%" height="100%">
+                            <AreaChart data={executionTrend}>
+                                <defs>
+                                    <linearGradient id="colorCompleted" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
+                                        <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                                    </linearGradient>
+                                    <linearGradient id="colorFailed" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
+                                        <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
+                                    </linearGradient>
+                                </defs>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.5} vertical={false} />
+                                <XAxis dataKey="day" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
+                                <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
+                                <Tooltip 
+                                    contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#f8fafc', borderRadius: '8px' }}
+                                    itemStyle={{ color: '#f8fafc' }}
+                                    labelFormatter={(label) => `Day: ${label}`}
+                                />
+                                <Area type="monotone" dataKey="completed" name="Completed" stroke="#10b981" fillOpacity={1} fill="url(#colorCompleted)" strokeWidth={2} />
+                                <Area type="monotone" dataKey="failed" name="Failed" stroke="#ef4444" fillOpacity={1} fill="url(#colorFailed)" strokeWidth={2} />
+                            </AreaChart>
+                        </ResponsiveContainer>
+                    ) : (
+                        <div className="flex items-center justify-center h-full text-slate-500 text-sm">
+                            No execution data available
+                        </div>
+                    )}
                 </div>
             </Card>
 
             {/* Side Charts */}
             <div className="space-y-6">
-                {/* Role Distribution */}
+                {/* Role Distribution (Pie) */}
                 <Card className="p-6 bg-slate-900/50 border-white/5 backdrop-blur-sm h-[calc(50%-12px)] flex flex-col relative">
-                     <SampleDataBadge />
                      <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">Role Distribution</h3>
-                     <div className="flex-1 relative opacity-50">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                                <Pie
-                                    data={SAMPLE_ROLE_DATA}
-                                    cx="50%"
-                                    cy="50%"
-                                    innerRadius={40}
-                                    outerRadius={60}
-                                    paddingAngle={5}
-                                    dataKey="value"
-                                >
-                                    {SAMPLE_ROLE_DATA.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
-                                    ))}
-                                </Pie>
-                                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '8px' }} />
-                            </PieChart>
-                        </ResponsiveContainer>
+                     <div className="flex-1 relative">
+                        {roleData.length > 0 ? (
+                            <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                    <Pie
+                                        data={roleData}
+                                        cx="50%"
+                                        cy="50%"
+                                        innerRadius={40}
+                                        outerRadius={60}
+                                        paddingAngle={5}
+                                        dataKey="value"
+                                    >
+                                        {roleData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
+                                        ))}
+                                    </Pie>
+                                    <Tooltip 
+                                        contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '8px' }} 
+                                        formatter={(value: any, name: any) => [`${value} users`, name]}
+                                    />
+                                </PieChart>
+                            </ResponsiveContainer>
+                        ) : (
+                            <div className="flex items-center justify-center h-full text-slate-500 text-sm">
+                                No user data
+                            </div>
+                        )}
                         {/* Center label */}
-                        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none">
-                             <PieChartIcon className="w-5 h-5 text-slate-500 mx-auto mb-1" />
-                             <div className="text-[10px] text-slate-500 uppercase">Sample</div>
-                        </div>
+                        {totalUsers > 0 && (
+                            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none">
+                                <div className="text-lg font-bold text-white">{totalUsers}</div>
+                                <div className="text-[10px] text-slate-400 uppercase">Users</div>
+                            </div>
+                        )}
                      </div>
                 </Card>
 
-                {/* Execution Status */}
+                {/* Execution Status (Bar) */}
                 <Card className="p-6 bg-slate-900/50 border-white/5 backdrop-blur-sm h-[calc(50%-12px)] flex flex-col relative">
-                     <SampleDataBadge />
                      <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">Execution Status</h3>
-                     <div className="flex-1 relative opacity-50">
-                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={SAMPLE_EXECUTION_DATA} layout="vertical" margin={{ left: -20 }}>
-                                <XAxis type="number" hide />
-                                <YAxis dataKey="name" type="category" stroke="#94a3b8" fontSize={10} width={60} tickLine={false} axisLine={false} />
-                                <Tooltip cursor={{fill: 'transparent'}} contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b' }} />
-                                <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={12}>
-                                    {SAMPLE_EXECUTION_DATA.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={entry.color} />
-                                    ))}
-                                </Bar>
-                            </BarChart>
-                        </ResponsiveContainer>
+                     <div className="flex-1 relative">
+                        {statusData.length > 0 ? (
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={statusData} layout="vertical" margin={{ left: -20 }}>
+                                    <XAxis type="number" hide />
+                                    <YAxis dataKey="name" type="category" stroke="#94a3b8" fontSize={10} width={80} tickLine={false} axisLine={false} />
+                                    <Tooltip cursor={{fill: 'transparent'}} contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '8px' }} />
+                                    <Bar dataKey="value" radius={[0, 4, 4, 0]} barSize={12}>
+                                        {statusData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={entry.color} />
+                                        ))}
+                                    </Bar>
+                                </BarChart>
+                            </ResponsiveContainer>
+                        ) : (
+                            <div className="flex items-center justify-center h-full text-slate-500 text-sm">
+                                No execution data
+                            </div>
+                        )}
                      </div>
                 </Card>
             </div>

@@ -2,22 +2,22 @@
 
 import { Card } from '@/components/ui/Card';
 import Modal from '@/components/ui/Modal';
-import { Search, UserPlus } from 'lucide-react';
+import { Search, UserPlus, Trash2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { AdminService } from '@/services/admin';
 import { User } from '@/types/user';
+import { useDispatch } from 'react-redux';
+import { AppDispatch } from '@/lib/store/store';
+import { addToast } from '@/lib/store/slices/uiSlice';
 
 export default function UsersPage() {
+  const dispatch = useDispatch<AppDispatch>();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  
-  // Modal State
-  const [modalOpen, setModalOpen] = useState(false);
-  const [modalConfig, setModalConfig] = useState({ title: '', message: '', type: 'info' });
 
   // Pending role change (for confirmation dialog)
   const [pendingChange, setPendingChange] = useState<{ userId: string; newRole: string } | null>(null);
@@ -27,6 +27,11 @@ export default function UsersPage() {
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteForm, setInviteForm] = useState({ name: '', email: '', password: '', role: 'VIEWER' });
   const [inviteError, setInviteError] = useState('');
+
+  // Delete User State
+  const [pendingDelete, setPendingDelete] = useState<{ userId: string; userName: string } | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchUsers = async () => {
       setLoading(true);
@@ -48,46 +53,27 @@ export default function UsersPage() {
   const handleRoleChange = async (userId: string, newRole: string) => {
       setUpdatingId(userId);
       setPendingChange(null);
-      setModalOpen(false);
+      setConfirmOpen(false);
       try {
           await AdminService.updateUserRole(userId, newRole);
           setUsers(users.map(u => u.id === userId ? { ...u, role: newRole as any } : u));
-          
-          setModalConfig({
-              title: 'Success',
-              message: `User role successfully updated to ${newRole}.`,
-              type: 'success'
-          });
-          setModalOpen(true);
+          dispatch(addToast({ type: 'success', title: 'Role Updated', message: `User role successfully updated to ${newRole}.` }));
       } catch (error: any) {
           console.error('Failed to update role', error);
-          setModalConfig({
-              title: 'Error',
-              message: error?.message || 'Failed to update user role. Please try again.',
-              type: 'error'
-          });
-          setModalOpen(true);
+          dispatch(addToast({ type: 'error', title: 'Error', message: error?.message || 'Failed to update user role.' }));
       } finally {
           setUpdatingId(null);
       }
   };
 
+  // Role change confirmation
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
   const handleSelectChange = (userId: string, newRole: string) => {
       const user = users.find(u => u.id === userId);
       if (!user || user.role === newRole) return;
-
       setPendingChange({ userId, newRole });
-      setModalConfig({
-          title: 'Confirm Role Change',
-          message: `Are you sure you want to change this user's role from ${user.role} to ${newRole}? This action will be logged.`,
-          type: 'confirm'
-      });
-      setModalOpen(true);
-  };
-
-  const handleModalClose = () => {
-      setModalOpen(false);
-      setPendingChange(null);
+      setConfirmOpen(true);
   };
 
   const handleInviteSubmit = async () => {
@@ -105,23 +91,35 @@ export default function UsersPage() {
 
       setInviteLoading(true);
       try {
+          const savedName = inviteForm.name;
+          const savedRole = inviteForm.role;
           await AdminService.inviteUser(inviteForm);
           setInviteOpen(false);
           setInviteForm({ name: '', email: '', password: '', role: 'VIEWER' });
-          
-          // Refresh user list
           fetchUsers();
-
-          setModalConfig({
-              title: 'User Created',
-              message: `User "${inviteForm.name}" has been created with role ${inviteForm.role}. Share the credentials with the user.`,
-              type: 'success'
-          });
-          setModalOpen(true);
+          dispatch(addToast({ type: 'success', title: 'User Created', message: `User "${savedName}" has been created with role ${savedRole}.` }));
       } catch (error: any) {
           setInviteError(error?.message || 'Failed to create user. Please try again.');
       } finally {
           setInviteLoading(false);
+      }
+  };
+
+  const handleDeleteUser = async () => {
+      if (!pendingDelete) return;
+      setDeleting(true);
+      try {
+          await AdminService.deleteUser(pendingDelete.userId);
+          setDeleteModalOpen(false);
+          const deletedName = pendingDelete.userName;
+          setPendingDelete(null);
+          fetchUsers();
+          dispatch(addToast({ type: 'success', title: 'User Deleted', message: `User "${deletedName}" has been deleted successfully.` }));
+      } catch (error: any) {
+          setDeleteModalOpen(false);
+          dispatch(addToast({ type: 'error', title: 'Error', message: error?.message || 'Failed to delete user.' }));
+      } finally {
+          setDeleting(false);
       }
   };
 
@@ -168,13 +166,14 @@ export default function UsersPage() {
                         <th className="px-6 py-4">User</th>
                         <th className="px-6 py-4">Role</th>
                         <th className="px-6 py-4">Created At</th>
+                        <th className="px-6 py-4">Actions</th>
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
                     {loading ? (
-                        <tr><td colSpan={3} className="px-6 py-8 text-center text-slate-500">Loading users...</td></tr>
+                        <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-500">Loading users...</td></tr>
                     ) : users.length === 0 ? (
-                        <tr><td colSpan={3} className="px-6 py-8 text-center text-slate-500">No users found.</td></tr>
+                        <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-500">No users found.</td></tr>
                     ) : users.map((user) => (
                         <tr key={user.id} className="hover:bg-white/5 transition-colors group">
                             <td className="px-6 py-4">
@@ -207,6 +206,18 @@ export default function UsersPage() {
                             <td className="px-6 py-4 text-slate-400">
                                 {new Date(user.createdAt!).toLocaleDateString()}
                             </td>
+                            <td className="px-6 py-4">
+                                <button
+                                    onClick={() => {
+                                        setPendingDelete({ userId: user.id, userName: user.name });
+                                        setDeleteModalOpen(true);
+                                    }}
+                                    className="p-1.5 hover:bg-red-500/10 rounded-lg transition-colors group/del"
+                                    title="Delete user"
+                                >
+                                    <Trash2 size={16} className="text-slate-500 group-hover/del:text-red-400" />
+                                </button>
+                            </td>
                         </tr>
                     ))}
                 </tbody>
@@ -235,30 +246,34 @@ export default function UsersPage() {
         </div>
       </Card>
 
-      {/* Role Change Confirmation / Feedback Modal */}
-      <Modal 
-        isOpen={modalOpen} 
-        onClose={handleModalClose}
-        title={modalConfig.title}
+      {/* Role Change Confirmation Modal */}
+      <Modal
+        isOpen={confirmOpen}
+        onClose={() => { setConfirmOpen(false); setPendingChange(null); }}
+        title="Confirm Role Change"
       >
-        <p className={`${modalConfig.type === 'error' ? 'text-red-400' : 'text-slate-300'}`}>
-            {modalConfig.message}
-        </p>
         {pendingChange && (
-          <div className="mt-6 flex justify-end gap-3">
-            <button
-              onClick={handleModalClose}
-              className="rounded-lg px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={() => handleRoleChange(pendingChange.userId, pendingChange.newRole)}
-              className="rounded-lg px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 transition-colors"
-            >
-              Confirm
-            </button>
-          </div>
+          <>
+            <p className="text-slate-300">
+              Are you sure you want to change this user&apos;s role from{' '}
+              <span className="font-semibold text-white">{users.find(u => u.id === pendingChange.userId)?.role}</span>{' '}
+              to <span className="font-semibold text-white">{pendingChange.newRole}</span>? This action will be logged.
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                onClick={() => { setConfirmOpen(false); setPendingChange(null); }}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleRoleChange(pendingChange.userId, pendingChange.newRole)}
+                className="rounded-lg px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 transition-colors"
+              >
+                Confirm
+              </button>
+            </div>
+          </>
         )}
       </Modal>
 
@@ -332,6 +347,32 @@ export default function UsersPage() {
               {inviteLoading ? 'Creating...' : 'Create User'}
             </button>
           </div>
+        </div>
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        isOpen={deleteModalOpen}
+        onClose={() => { setDeleteModalOpen(false); setPendingDelete(null); }}
+        title="Delete User"
+      >
+        <p className="text-slate-300">
+          Are you sure you want to delete <span className="font-semibold text-white">{pendingDelete?.userName}</span>? This action cannot be undone.
+        </p>
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            onClick={() => { setDeleteModalOpen(false); setPendingDelete(null); }}
+            className="rounded-lg px-4 py-2 text-sm font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleDeleteUser}
+            disabled={deleting}
+            className="rounded-lg px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-500 transition-colors disabled:opacity-50"
+          >
+            {deleting ? 'Deleting...' : 'Delete User'}
+          </button>
         </div>
       </Modal>
     </div>

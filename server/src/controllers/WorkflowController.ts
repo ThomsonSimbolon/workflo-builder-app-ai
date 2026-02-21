@@ -50,8 +50,8 @@ export const createWorkflow = async (req: Request, res: Response) => {
 
 export const getWorkflows = async (req: Request, res: Response) => {
   try {
-    // ADMIN sees all workflows; other roles see only their own
-    const whereClause = req.user!.role === 'ADMIN' ? {} : { ownerId: req.user!.id };
+    // All roles can see all workflows; action-level control is handled by middleware (canEdit, canExecute, canView)
+    const whereClause = {};
 
     const workflows = await Workflow.findAll({
       where: whereClause,

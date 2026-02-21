@@ -23,6 +23,8 @@ import WorkflowVersion from './WorkflowVersion';
 import WorkflowExecution from './WorkflowExecution';
 import WorkflowExecutionStep from './WorkflowExecutionStep';
 import AuditLog from './AuditLog';
+import SystemSetting from './SystemSetting';
+import Notification from './Notification';
 
 // --- Associations ---
 
@@ -53,6 +55,13 @@ WorkflowExecutionStep.belongsTo(WorkflowExecution, { foreignKey: 'executionId', 
 User.hasMany(AuditLog, { foreignKey: 'actorId', as: 'auditLogs' });
 AuditLog.belongsTo(User, { foreignKey: 'actorId', as: 'actor' });
 
+// Notification -> User (Target)
+User.hasMany(Notification, { foreignKey: 'userId', as: 'notifications' });
+Notification.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+// SystemSetting -> User (Updated By)
+SystemSetting.belongsTo(User, { foreignKey: 'updatedBy', as: 'updater' });
+
 export {
   sequelize,
   User,
@@ -61,4 +70,6 @@ export {
   WorkflowExecution,
   WorkflowExecutionStep,
   AuditLog,
+  SystemSetting,
+  Notification,
 };

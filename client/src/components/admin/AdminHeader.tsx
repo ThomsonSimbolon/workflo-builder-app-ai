@@ -9,15 +9,7 @@ import { AppDispatch } from '@/lib/store/store';
 import { logout } from '@/lib/store/slices/authSlice';
 import { useRouter } from 'next/navigation';
 import { NotificationPopover, Notification } from './NotificationPopover';
-
-// Initial mock notifications – will be replaced with API data in future phase
-const INITIAL_NOTIFICATIONS: Notification[] = [
-  { id: 1, title: 'System Update Completed', message: 'The scheduled maintenance for worker nodes has been completed successfully.', type: 'success', time: '10 mins ago', read: false },
-  { id: 2, title: 'High CPU Usage Detected', message: 'Worker-02 is experiencing high CPU load (>85%) for the last 5 minutes.', type: 'warning', time: '25 mins ago', read: false },
-  { id: 3, title: 'Database Backup Failed', message: 'Automatic backup for primary-db failed. Retry scheduled in 1 hour.', type: 'error', time: '1 hour ago', read: false },
-  { id: 4, title: 'New Admin User', message: 'User "alex@company.com" has been granted ADMIN privileges.', type: 'info', time: '2 hours ago', read: true },
-  { id: 5, title: 'API Rate Limit Reached', message: 'External API endpoint /v1/sync is hitting rate limits.', type: 'warning', time: '4 hours ago', read: true },
-];
+import { AdminService } from '@/services/admin';
 
 interface AdminHeaderProps {
   onMenuClick?: () => void;
@@ -33,8 +25,25 @@ export function AdminHeader({ onMenuClick }: AdminHeaderProps) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   // Notification state
-  const [notifications, setNotifications] = useState<Notification[]>(INITIAL_NOTIFICATIONS);
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // Fetch notifications from API
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const data = await AdminService.getNotifications(1, 10);
+      setNotifications(data.notifications);
+      setUnreadCount(data.unreadCount);
+    } catch (err) {
+      console.error('Failed to fetch notifications', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 30000); // Poll every 30s
+    return () => clearInterval(interval);
+  }, [fetchNotifications]);
 
   // Profile dropdown ref for click-outside
   const profileRef = useRef<HTMLDivElement>(null);
@@ -77,12 +86,23 @@ export function AdminHeader({ onMenuClick }: AdminHeaderProps) {
     setIsNotifOpen(false);
   }, []);
 
-  const handleMarkAllRead = useCallback(() => {
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+  const handleMarkAllRead = useCallback(async () => {
+    try {
+      await AdminService.markAllNotificationsRead();
+      setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+      setUnreadCount(0);
+    } catch (err) {
+      console.error('Failed to mark all read', err);
+    }
   }, []);
 
-  const handleDismiss = useCallback((id: number) => {
-    setNotifications(prev => prev.filter(n => n.id !== id));
+  const handleDismiss = useCallback(async (id: string) => {
+    try {
+      await AdminService.deleteNotification(id);
+      setNotifications(prev => prev.filter(n => n.id !== id));
+    } catch (err) {
+      console.error('Failed to dismiss notification', err);
+    }
   }, []);
 
   const handleLogout = () => {
