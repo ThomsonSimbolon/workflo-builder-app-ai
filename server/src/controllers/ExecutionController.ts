@@ -7,7 +7,7 @@ export const triggerExecution = async (req: Request, res: Response) => {
   const t = await sequelize.transaction();
   try {
     const { workflowId } = req.params;
-    const { data } = req.body; // Trigger payload/context
+    const { data } = req.body; 
 
     // 1. Fetch Workflow and its Active Version
     const workflow = await Workflow.findByPk(workflowId as string, {
@@ -21,7 +21,6 @@ export const triggerExecution = async (req: Request, res: Response) => {
       return;
     }
 
-    // 1.5 Enforce Singleton Execution
     // Check if there is already a RUNNING or PENDING execution for this version
     const existingExecution = await WorkflowExecution.findOne({
       where: {
@@ -47,7 +46,7 @@ export const triggerExecution = async (req: Request, res: Response) => {
     const execution = await WorkflowExecution.create({
       workflowId: workflow.id,
       workflowVersionId: workflow.activeVersion.id,
-      triggerType: 'MANUAL', // For now, assuming manual trigger via API
+      triggerType: 'MANUAL', 
       status: 'PENDING',
       context: data || {},
     }, { transaction: t });
