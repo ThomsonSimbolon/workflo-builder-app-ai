@@ -12,11 +12,13 @@ import { Card } from '@/components/ui/Card';
 import { Logo } from '@/components/ui/Logo';
 import { getDefaultRouteForRole } from '@/lib/routes';
 
+import { parseErrorMessage } from '@/lib/utils';
+
 export default function LoginPage() {
   const router = useRouter();
   const dispatch = useDispatch<AppDispatch>();
   const { isLoading, error } = useSelector((state: RootState) => state.auth);
-  
+
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -72,8 +74,11 @@ export default function LoginPage() {
           />
           
           {error && (
-            <div className="p-3 rounded bg-red-500/10 border border-red-500/20 text-red-500 text-sm font-medium">
-              {error}
+            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm font-medium flex items-start gap-2.5 shadow-sm">
+              <svg className="w-5 h-5 text-red-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>{parseErrorMessage(error, 'Email atau password yang Anda masukkan salah. Silakan periksa kembali.')}</span>
             </div>
           )}
 

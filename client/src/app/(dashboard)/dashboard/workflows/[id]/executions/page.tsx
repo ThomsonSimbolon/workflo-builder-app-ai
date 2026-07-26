@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useDispatch, useSelector } from 'react-redux';
 import Link from 'next/link';
-import { ArrowLeft, Clock, Lock, AlertCircle, CheckCircle2, XCircle, Timer, Play, Loader2 } from 'lucide-react';
+import { ArrowLeft, Clock, Lock, AlertCircle, CheckCircle2, XCircle, Timer, Play, Loader2, RotateCcw } from 'lucide-react';
 import { fetchExecutions } from '@/lib/store/slices/executionSlice';
 import { addToast } from '@/lib/store/slices/uiSlice';
 import { RootState, AppDispatch } from '@/lib/store/store';
@@ -122,6 +122,7 @@ export default function ExecutionHistoryPage() {
                     <th className="px-6 py-3 font-medium">Started</th>
                     <th className="px-6 py-3 font-medium">Trigger</th>
                     <th className="px-6 py-3 font-medium">Duration</th>
+                    <th className="px-6 py-3 font-medium text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
@@ -147,6 +148,37 @@ export default function ExecutionHistoryPage() {
                            : execution.status === 'RUNNING'
                              ? 'Running...'
                              : '--'}
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        {canExecute && (
+                          <button
+                            onClick={async () => {
+                              try {
+                                const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5065';
+                                const res = await fetch(`${API_BASE_URL}/api/executions/${execution.id}/replay`, {
+                                  method: 'POST',
+                                  headers: {
+                                    'Content-Type': 'application/json',
+                                    Authorization: `Bearer ${token}`,
+                                  },
+                                });
+                                if (!res.ok) {
+                                  const err = await res.json().catch(() => ({}));
+                                  throw new Error(err.message || err.error || 'Failed to replay');
+                                }
+                                dispatch(addToast({ type: 'success', message: 'Execution replayed successfully!' }));
+                                dispatch(fetchExecutions(workflowId));
+                              } catch (err: any) {
+                                dispatch(addToast({ type: 'error', message: err.message || 'Failed to replay execution' }));
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/60 px-2.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:border-blue-500/40 hover:bg-slate-800 hover:text-white"
+                            title="Replay Execution"
+                          >
+                            <RotateCcw className="h-3 w-3 text-blue-400" />
+                            Replay
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}

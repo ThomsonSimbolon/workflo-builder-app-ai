@@ -43,6 +43,7 @@ import RateLimiterNode from '../nodes/RateLimiterNode';
 import CustomEdge from './CustomEdge';
 import { UndoRedoProvider } from './UndoRedoContext';
 import { MousePointer2 } from 'lucide-react';
+import AICopilotBar from '../AICopilotBar';
 
 const nodeTypes = {
   trigger: TriggerNode,
@@ -353,6 +354,7 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
         )}
         </UndoRedoProvider>
       </ReactFlow>
+      <AICopilotBar />
     </div>
   );
 }

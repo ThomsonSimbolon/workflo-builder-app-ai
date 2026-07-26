@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from './index';
+import WorkflowVersion from './WorkflowVersion';
 
 interface WorkflowExecutionAttributes {
   id: string;
@@ -25,6 +26,7 @@ class WorkflowExecution extends Model<WorkflowExecutionAttributes, WorkflowExecu
   public context!: object;
   public startedAt?: Date;
   public completedAt?: Date;
+  public readonly version?: WorkflowVersion;
   public readonly createdAt!: Date;
   public readonly updatedAt!: Date;
 }

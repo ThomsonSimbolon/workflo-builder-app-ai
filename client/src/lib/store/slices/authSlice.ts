@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { AuthState, User } from '@/types/user';
 import Cookies from 'js-cookie';
+import { parseErrorMessage } from '@/lib/utils';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5065';
 
@@ -13,8 +14,13 @@ const apiCall = async (endpoint: string, data: any) => {
         body: JSON.stringify(data),
      });
      if (!response.ok) {
-        const errorData = await response.json();
-         throw new Error(errorData.message || errorData.error || 'Authentication failed');
+        let errData: any;
+        try {
+          errData = await response.json();
+        } catch {
+          errData = await response.text();
+        }
+        throw errData;
      }
      return await response.json(); // Expected { user, token }
   } catch (error: any) {
@@ -29,7 +35,7 @@ export const loginUser = createAsyncThunk(
       const data = await apiCall('/login', credentials);
       return data;
     } catch (error: any) {
-      return rejectWithValue(error.message);
+      return rejectWithValue(parseErrorMessage(error, 'Email atau kata sandi yang Anda masukkan salah.'));
     }
   }
 );
@@ -41,9 +47,7 @@ export const registerUser = createAsyncThunk(
       const data = await apiCall('/register', credentials);
       return data;
     } catch (error: any) {
-      // If registration doesn't return token/user, we might need a separate flow, 
-      // but usually it autologs in.
-      return rejectWithValue(error.message);
+      return rejectWithValue(parseErrorMessage(error, 'Pendaftaran gagal. Silakan periksa kembali data Anda.'));
     }
   }
 );

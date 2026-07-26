@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useDispatch } from 'react-redux';
 import { useState, useRef, useEffect } from 'react';
-import { LogOut, User, Boxes, ChevronDown } from 'lucide-react';
+import { LogOut, User, Boxes, ChevronDown, Key } from 'lucide-react';
 import { logout } from '@/lib/store/slices/authSlice';
 import { resetSocket } from '@/lib/socket';
 
@@ -127,6 +127,14 @@ export default function DashboardHeader({ user }: DashboardHeaderProps) {
                 >
                   <Boxes className="w-4 h-4 text-slate-500" />
                   Workflows
+                </Link>
+                <Link
+                  href="/dashboard/credentials"
+                  onClick={() => setIsProfileOpen(false)}
+                  className="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/5 hover:text-slate-100 transition-colors"
+                >
+                  <Key className="w-4 h-4 text-blue-400" />
+                  Secret Vault
                 </Link>
                 <Link
                   href="/dashboard"

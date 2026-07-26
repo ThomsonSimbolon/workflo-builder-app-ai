@@ -2,15 +2,15 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { 
-  Home, 
-  Play, 
-  Save, 
-  UploadCloud, 
-  RotateCcw, 
-  RotateCw, 
-  ZoomIn, 
-  ZoomOut, 
+import {
+  Home,
+  Play,
+  Save,
+  UploadCloud,
+  RotateCcw,
+  RotateCw,
+  ZoomIn,
+  ZoomOut,
   Maximize,
   CheckCircle2,
   AlertCircle,
@@ -22,12 +22,19 @@ import {
   Sliders,
   PanelRightClose,
   PanelRightOpen,
-  Layout
+  Layout,
+  Download,
+  Upload
 } from 'lucide-react';
 import { useReactFlow } from 'reactflow';
 import { useAppSelector } from '@/lib/store/hooks';
 import { RequirePermission } from '@/lib/rbac/guards';
 import { can } from '@/lib/rbac/permissions';
+import { ExportModal } from '@/components/modals/ExportModal';
+import { ImportModal } from '@/components/modals/ImportModal';
+import TemplateGalleryModal from '@/components/modals/TemplateGalleryModal';
+import AIGeneratorModal from '@/components/modals/AIGeneratorModal';
+import { Sparkles } from 'lucide-react';
 
 interface HeaderProps {
     workflowId: string;
@@ -81,6 +88,13 @@ export default function Header({
   const { status: executionStatus } = useAppSelector((state) => state.execution);
   const { currentVersion } = useAppSelector((state) => state.workflow);
   const { user } = useAppSelector((state) => state.auth);
+
+  // Import/Export & Template Modal state
+  const [showExportModal, setShowExportModal] = React.useState(false);
+  const [showImportModal, setShowImportModal] = React.useState(false);
+  const [showTemplateModal, setShowTemplateModal] = React.useState(false);
+  const [showAIModal, setShowAIModal] = React.useState(false);
+  const reactFlow = useReactFlow();
 
   // Auto-update "Last saved X ago" every 30s
   const [, setTimeTick] = React.useState(0);
@@ -248,12 +262,55 @@ export default function Header({
               </button>
           </div>
 
-          <button  
+          <button
                 onClick={onToggleHistory}
                 className={`flex items-center gap-2 rounded-md border border-white/10 px-3 py-1.5 text-sm font-medium transition-colors ${isHistoryOpen ? 'bg-blue-500/20 text-blue-400 border-blue-500/30' : 'bg-white/5 hover:bg-white/10 text-slate-300'}`}
           >
             <Clock className="h-4 w-4" />
             History
+          </button>
+
+          {/* Import/Export Dropdown */}
+          <div className="relative group">
+            <button
+              className="flex items-center gap-2 rounded-md border border-white/10 px-3 py-1.5 text-sm font-medium bg-white/5 hover:bg-white/10 text-slate-300 transition-colors"
+            >
+              <Upload className="h-4 w-4" />
+              Import
+            </button>
+            {/* Dropdown Menu */}
+            <div className="absolute right-0 top-full mt-1 w-40 bg-slate-800 border border-white/10 rounded-lg shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
+              <button
+                onClick={() => setShowImportModal(true)}
+                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-white/5 hover:text-white transition-colors rounded-t-lg"
+              >
+                <Upload className="h-4 w-4" />
+                Import from File
+              </button>
+              <button
+                onClick={() => setShowExportModal(true)}
+                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-300 hover:bg-white/5 hover:text-white transition-colors rounded-b-lg"
+              >
+                <Download className="h-4 w-4" />
+                Export to File
+              </button>
+            </div>
+          </div>
+
+          <button
+            onClick={() => setShowTemplateModal(true)}
+            className="flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-sm font-medium text-amber-400 hover:bg-amber-500/20 transition-colors shadow-sm"
+          >
+            <Sparkles className="h-4 w-4 text-amber-400" />
+            Templates
+          </button>
+
+          <button
+            onClick={() => setShowAIModal(true)}
+            className="flex items-center gap-1.5 rounded-md border border-purple-500/40 bg-gradient-to-r from-purple-500/20 to-indigo-500/20 px-3 py-1.5 text-sm font-semibold text-purple-300 hover:from-purple-500/30 hover:to-indigo-500/30 transition-all shadow-[0_0_15px_rgba(168,85,247,0.25)]"
+          >
+            <Sparkles className="h-4 w-4 text-purple-400 animate-pulse" />
+            Ask AI
           </button>
 
           <RequirePermission resource="workflow" action="write">
@@ -294,6 +351,44 @@ export default function Header({
             </button>
           )}
         </div>
+
+        {/* Import/Export Modals */}
+        <ImportModal
+          isOpen={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          onImportSuccess={(workflowId) => {
+            // Optionally navigate to the imported workflow
+            console.log('Imported workflow:', workflowId);
+          }}
+        />
+
+        <ExportModal
+          isOpen={showExportModal}
+          onClose={() => setShowExportModal(false)}
+          workflow={{ id: workflowId, name: title }}
+        />
+
+        <TemplateGalleryModal
+          isOpen={showTemplateModal}
+          onClose={() => setShowTemplateModal(false)}
+          onSelectTemplate={(tmpl) => {
+            if (reactFlow) {
+              reactFlow.setNodes(tmpl.nodes);
+              reactFlow.setEdges(tmpl.edges);
+            }
+          }}
+        />
+
+        <AIGeneratorModal
+          isOpen={showAIModal}
+          onClose={() => setShowAIModal(false)}
+          onApplyGraph={(graph) => {
+            if (reactFlow && Array.isArray(graph.nodes)) {
+              reactFlow.setNodes(graph.nodes);
+              reactFlow.setEdges(graph.edges || []);
+            }
+          }}
+        />
       </header>
   );
 }

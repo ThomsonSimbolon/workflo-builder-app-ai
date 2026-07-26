@@ -11,8 +11,10 @@ const ConditionNode = memo(({ id, data, selected }: NodeProps) => {
 
   return (
     <BaseNode
+      id={id}
       title={data.label || 'Condition'}
       icon={GitBranch}
+      category="condition"
       selected={selected}
       status={status}
       isConnectable={true}

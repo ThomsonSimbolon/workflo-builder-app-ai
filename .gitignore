@@ -1,6 +1,11 @@
 # global dependencies (if any)
 node_modules/
 
+# env files
+.env
+.env.*
+!.env.example
+
 # editor settings
 .vscode/
 .idea/

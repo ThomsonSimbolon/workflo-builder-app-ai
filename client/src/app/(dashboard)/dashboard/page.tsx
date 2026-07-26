@@ -73,10 +73,16 @@ export default function DashboardPage() {
         });
         if (res.ok) {
           const data = await res.json();
-          setWorkflows(data);
+          const list = Array.isArray(data)
+            ? data
+            : Array.isArray(data?.workflows)
+            ? data.workflows
+            : [];
+          setWorkflows(list);
         }
       } catch (err) {
         console.error('Failed to fetch workflows:', err);
+        setWorkflows([]);
       } finally {
         setLoading(false);
       }
@@ -132,7 +138,7 @@ export default function DashboardPage() {
           <div className="flex items-center justify-center py-20 text-slate-500">
             Loading workflows...
           </div>
-        ) : workflows.length === 0 ? (
+        ) : !Array.isArray(workflows) || workflows.length === 0 ? (
           <EmptyState />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

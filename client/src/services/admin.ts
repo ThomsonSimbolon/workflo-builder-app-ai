@@ -1,6 +1,7 @@
 
 import { User } from '@/types/user';
 import { Workflow } from '@/types/workflow';
+import { parseErrorMessage } from '@/lib/utils';
 
 // Helper to get token
 const getAuthHeader = () => {
@@ -25,18 +26,18 @@ const adminApiCall = async (endpoint: string, options: RequestInit = {}) => {
 
     if (!response.ok) {
         if (response.status === 401 || response.status === 403) {
-            throw new Error('Unauthorized access');
+            throw new Error('Sesi Anda telah berakhir atau Anda tidak memiliki akses ke fitur ini.');
         }
         const text = await response.text();
         try {
             const errorData = JSON.parse(text);
-            throw new Error(errorData.error || 'Admin API Request failed');
+            throw new Error(parseErrorMessage(errorData, 'Permintaan gagal diproses.'));
         } catch (e) {
-            if (e instanceof Error && e.message !== 'Admin API Request failed') {
+            if (e instanceof Error && e.message !== 'Permintaan gagal diproses.') {
                 throw e;
             }
             console.error('API Error Response:', text);
-            throw new Error(`API Error: ${response.status} ${response.statusText}`);
+            throw new Error('Gagal terhubung ke server. Silakan coba beberapa saat lagi.');
         }
     }
 

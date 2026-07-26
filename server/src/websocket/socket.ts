@@ -165,3 +165,7 @@ export const emitNotification = (userId: string | null, notification: any) => {
     io.to('admin:realtime').emit('notification:new', notification);
   }
 };
+
+export const getIO = (): IOServer | null => {
+  return io || null;
+};

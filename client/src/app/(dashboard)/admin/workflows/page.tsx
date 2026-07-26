@@ -40,9 +40,11 @@ export default function WorkflowsPage() {
   const fetchWorkflows = async () => {
     try {
       const data = await AdminService.getWorkflows();
-      setWorkflows(data);
+      const list = Array.isArray(data) ? data : (Array.isArray(data?.workflows) ? data.workflows : []);
+      setWorkflows(list);
     } catch (error) {
       console.error('Failed to fetch workflows', error);
+      setWorkflows([]);
     } finally {
       setLoading(false);
     }

@@ -25,8 +25,13 @@ import WorkflowExecutionStep from './WorkflowExecutionStep';
 import AuditLog from './AuditLog';
 import SystemSetting from './SystemSetting';
 import Notification from './Notification';
+import Credential from './Credential';
 
 // --- Associations ---
+
+// User -> Credential (Owner)
+User.hasMany(Credential, { foreignKey: 'ownerId', as: 'credentials' });
+Credential.belongsTo(User, { foreignKey: 'ownerId', as: 'owner' });
 
 // User -> Workflow (Owner)
 User.hasMany(Workflow, { foreignKey: 'ownerId', as: 'workflows' });
@@ -72,4 +77,5 @@ export {
   AuditLog,
   SystemSetting,
   Notification,
+  Credential,
 };

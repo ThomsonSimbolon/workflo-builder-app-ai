@@ -37,10 +37,12 @@ export default function UsersPage() {
       setLoading(true);
       try {
           const data = await AdminService.getUsers(page, 10, searchTerm);
-          setUsers(data.users);
-          setTotal(data.total);
+          const list = Array.isArray(data?.users) ? data.users : (Array.isArray(data) ? data : []);
+          setUsers(list);
+          setTotal(data?.total || list.length);
       } catch (error) {
           console.error('Failed to fetch users', error);
+          setUsers([]);
       } finally {
           setLoading(false);
       }

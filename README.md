@@ -22,6 +22,8 @@ A scalable, drag-and-drop workflow automation platform built with modern web tec
 - [API Reference](#-api-reference)
 - [Configuration](#-configuration)
 - [Getting Started](#-getting-started)
+  - [Option A: Run Without Docker](#option-a-run-without-docker-recommended-for-development)
+  - [Option B: Run With Docker](#option-b-run-with-docker)
 
 ---
 
@@ -31,8 +33,8 @@ Workflow Builder is a monorepo application designed for enterprise-grade workflo
 
 | Service | Role | Port |
 |---------|------|------|
-| **Client** (`/client`) | Visual UI & Editor | `3000` |
-| **Server** (`/server`) | REST API & WebSocket Hub | `3001` |
+| **Client** (`/client`) | Visual UI & Editor | `5175` |
+| **Server** (`/server`) | REST API & WebSocket Hub | `5065` |
 | **Worker** (`/worker`) | Background Job Processor | N/A (consumes Redis queue) |
 
 ### Key Capabilities
@@ -872,21 +874,60 @@ NEXT_PUBLIC_SOCKET_URL=http://localhost:3001
 
 ## 🚦 Getting Started
 
-### Prerequisites
+### Option A: Run Without Docker (Recommended for Development)
+
+#### Prerequisites
 
 - **Node.js** v18+
-- **Docker** & Docker Compose
+- **MySQL** 8.0+ (running locally on port 3306)
+- **Redis** (running locally on port 6379)
 
-### 1. Start Infrastructure
+#### Quick Start
+
+1. **Setup & Install Dependencies**
+   ```bash
+   scripts\setup.bat
+   ```
+
+2. **Configure Database**
+   - Edit `server\.env` and set your MySQL password:
+     ```
+     DB_PASSWORD=your_mysql_password
+     ```
+   - Make sure database `workflow_builder` exists:
+     ```sql
+     CREATE DATABASE workflow_builder;
+     ```
+
+3. **Initialize Database**
+   ```bash
+   scripts\init-db.bat
+   ```
+
+4. **Start All Services**
+   ```bash
+   scripts\start.bat
+   ```
+
+#### Access the Application
+
+| URL | Description |
+|-----|-------------|
+| `http://localhost:5175` | Client UI |
+| `http://localhost:5065` | API Server |
+
+#### Individual Service Control
 
 ```bash
-docker-compose up -d
+scripts\start-server.bat   # Start server only
+scripts\start-worker.bat  # Start worker only
+scripts\start-client.bat  # Start client only
+scripts\stop.bat          # Stop all services
 ```
 
-This starts:
-- **MySQL** on port `3307`
-- **Redis** on port `6379`
-- **PhpMyAdmin** at `http://localhost:8080` (User: `root`, Pass: `password`)
+---
+
+### Option B: Run With Docker
 
 ### 2. Install Dependencies
 
@@ -923,7 +964,7 @@ Open **three terminals** and run concurrently:
 ```bash
 cd server
 npm run dev
-# → http://localhost:3001
+# → http://localhost:5065
 ```
 
 **Terminal 2 — Worker:**
@@ -937,19 +978,18 @@ npm run dev
 ```bash
 cd client
 npm run dev
-# → http://localhost:3000
+# → http://localhost:5175
 ```
 
-### 6. Access the Application
+### Access the Application
 
 | URL | Description |
 |-----|-------------|
-| `http://localhost:3000` | Landing page |
-| `http://localhost:3000/auth/login` | Login page |
-| `http://localhost:3000/dashboard` | User dashboard |
-| `http://localhost:3000/admin` | Admin dashboard |
-| `http://localhost:3000/editor/:id` | Visual workflow editor |
-| `http://localhost:8080` | PhpMyAdmin |
+| `http://localhost:5175` | Landing page |
+| `http://localhost:5175/auth/login` | Login page |
+| `http://localhost:5175/dashboard` | User dashboard |
+| `http://localhost:5175/admin` | Admin dashboard |
+| `http://localhost:5175/editor/:id` | Visual workflow editor |
 
 ---
 

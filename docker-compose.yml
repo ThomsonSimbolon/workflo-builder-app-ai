@@ -30,11 +30,10 @@ services:
     networks:
       - workflow-network
     healthcheck:
-      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       timeout: 20s
       retries: 10
 
-  # Admin UI for MySQL
   # Admin UI for MySQL
   phpmyadmin:
     image: phpmyadmin/phpmyadmin
@@ -47,6 +46,77 @@ services:
       - "8081:80"
     depends_on:
       - mysql
+    networks:
+      - workflow-network
+
+  # --- Application Services ---
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: workflow-server
+    restart: always
+    ports:
+      - "5065:5065"
+    environment:
+      PORT: 5065
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: password
+      DB_NAME: workflow_builder
+      DB_PORT: 3306
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: dev_secret_key_123
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - workflow-network
+
+  worker:
+    build:
+      context: ./worker
+      dockerfile: Dockerfile
+    container_name: workflow-worker
+    restart: always
+    environment:
+      PORT: 5065
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: password
+      DB_NAME: workflow_builder
+      DB_PORT: 3306
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: dev_secret_key_123
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - workflow-network
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:5065
+        NEXT_PUBLIC_SOCKET_URL: http://localhost:5065
+    container_name: workflow-client
+    restart: always
+    ports:
+      - "5175:5175"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:5065
+      NEXT_PUBLIC_SOCKET_URL: http://localhost:5065
+    depends_on:
+      - server
     networks:
       - workflow-network
 

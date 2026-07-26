@@ -11,8 +11,10 @@ const ActionNode = memo(({ id, data, selected }: NodeProps) => {
 
   return (
     <BaseNode
+      id={id}
       title={data.label || 'Action'}
       icon={Activity}
+      category="action"
       selected={selected}
       status={status}
       isConnectable={true}
