@@ -62,15 +62,8 @@ export const updateWorkflowSchema = z.object({
 // === WORKFLOW DEFINITION SCHEMAS ===
 
 export const nodeDefinitionSchema = z.object({
-  id: z.string().uuid('Invalid node ID format'),
-  type: z.enum([
-    'trigger', 'action', 'condition', 'delay', 'transform',
-    'switch', 'iterator', 'error_handler', 'sub_workflow',
-    'merge', 'parallel', 'webhook_response', 'filter',
-    'aggregator', 'set_variable', 'wait_event', 'code',
-    'notification', 'schedule_timer', 'approval', 'while_loop',
-    'cache', 'rate_limiter'
-  ]),
+  id: z.string().min(1, 'Node ID is required'),
+  type: z.string().min(1, 'Node type is required'),
   position: z.object({
     x: z.number(),
     y: z.number(),
@@ -87,9 +80,9 @@ export const nodeDefinitionSchema = z.object({
 });
 
 export const edgeDefinitionSchema = z.object({
-  id: z.string().uuid('Invalid edge ID format'),
-  source: z.string().uuid('Invalid source node ID'),
-  target: z.string().uuid('Invalid target node ID'),
+  id: z.string().min(1, 'Edge ID is required'),
+  source: z.string().min(1, 'Source node ID is required'),
+  target: z.string().min(1, 'Target node ID is required'),
   sourceHandle: z.string().nullable().optional(),
   targetHandle: z.string().nullable().optional(),
 });

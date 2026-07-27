@@ -16,6 +16,22 @@ import { toggleInspector, addToast } from '@/lib/store/slices/uiSlice';
 import { ReactFlowProvider, useReactFlow } from 'reactflow';
 import { validateWorkflow } from '@/lib/validateWorkflow';
 
+function parseApiErrorMessage(errorData: any, fallback: string): string {
+  if (!errorData) return fallback;
+  if (typeof errorData === 'string') return errorData;
+  if (typeof errorData.error === 'string') return errorData.error;
+  if (errorData.error && typeof errorData.error === 'object') {
+    let msg = errorData.error.message || fallback;
+    if (Array.isArray(errorData.error.details) && errorData.error.details.length > 0) {
+      const details = errorData.error.details.map((d: any) => `${d.field ? d.field + ': ' : ''}${d.message}`).join(', ');
+      msg += ` (${details})`;
+    }
+    return msg;
+  }
+  if (typeof errorData.message === 'string') return errorData.message;
+  return fallback;
+}
+
 function EditorContent({ workflowId }: { workflowId: string }) {
   const router = useRouter();
   const dispatch = useAppDispatch();
@@ -159,7 +175,7 @@ function EditorContent({ workflowId }: { workflowId: string }) {
 
       if (!res.ok) {
         const errorData = await res.json();
-        throw new Error(errorData.error || 'Failed to save');
+        throw new Error(parseApiErrorMessage(errorData, 'Failed to save'));
       }
 
       const result = await res.json();
@@ -201,7 +217,7 @@ function EditorContent({ workflowId }: { workflowId: string }) {
 
       if (!res.ok) {
         const errorData = await res.json();
-        throw new Error(errorData.error || errorData.errors?.map((e: any) => e.message).join(', ') || 'Failed to publish');
+        throw new Error(parseApiErrorMessage(errorData, 'Failed to publish'));
       }
 
       const result = await res.json();
@@ -273,7 +289,7 @@ function EditorContent({ workflowId }: { workflowId: string }) {
         let errorMessage = 'Failed to trigger execution';
         try {
             const errorData = await response.json();
-            errorMessage = errorData.message || errorData.error || errorMessage;
+            errorMessage = parseApiErrorMessage(errorData, errorMessage);
         } catch (e) {
             console.warn('Non-JSON error response from server');
         }

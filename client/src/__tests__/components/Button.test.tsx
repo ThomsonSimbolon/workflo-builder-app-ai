@@ -20,7 +20,7 @@ describe('Button Component', () => {
       rerender(<Button variant="ghost">Ghost</Button>);
       expect(screen.getByRole('button')).toBeInTheDocument();
 
-      rerender(<Button variant="danger">Danger</Button>);
+      rerender(<Button variant="glass">Glass</Button>);
       expect(screen.getByRole('button')).toBeInTheDocument();
     });
 

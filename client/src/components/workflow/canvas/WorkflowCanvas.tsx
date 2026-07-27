@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback } from 'react';
 import ReactFlow, {
   Background,
   Controls,
@@ -14,7 +14,7 @@ import ReactFlow, {
 import 'reactflow/dist/style.css';
 import { getSocket } from '@/lib/socket';
 import { useUndoRedo } from '@/hooks/useUndoRedo';
-import { updateNodeStatus, addLog, finishExecution, NodeExecutionStatus } from '@/lib/store/slices/executionSlice';
+import { updateNodeStatus, addLog, finishExecution } from '@/lib/store/slices/executionSlice';
 import { useAppDispatch, useAppSelector } from '@/lib/store/hooks';
 import { selectNode } from '@/lib/store/slices/nodeSlice';
 import TriggerNode from '../nodes/TriggerNode';
@@ -40,6 +40,7 @@ import HumanApprovalNode from '../nodes/HumanApprovalNode';
 import WhileLoopNode from '../nodes/WhileLoopNode';
 import CacheNode from '../nodes/CacheNode';
 import RateLimiterNode from '../nodes/RateLimiterNode';
+import SkeletonNode from '../nodes/SkeletonNode';
 import CustomEdge from './CustomEdge';
 import { UndoRedoProvider } from './UndoRedoContext';
 import { MousePointer2 } from 'lucide-react';
@@ -69,6 +70,7 @@ const nodeTypes = {
   while_loop: WhileLoopNode,
   cache: CacheNode,
   rate_limiter: RateLimiterNode,
+  skeleton: SkeletonNode,
 };
 
 // Edge types registration
@@ -172,7 +174,7 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
   React.useEffect(() => {
     if (!executionId) return;
 
-    const socket = getSocket(); 
+    const socket = getSocket();
     if (socket) {
         socket.emit('join:execution', executionId);
 
@@ -180,7 +182,7 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
             dispatch(updateNodeStatus({ nodeId: data.nodeId, status: 'RUNNING' }));
             dispatch(addLog({ message: `Node ${data.nodeId} started`, timestamp: new Date().toISOString() }));
              // Animate incoming edges?
-             setEdges((eds) => 
+             setEdges((eds) =>
                 eds.map((edge) => {
                     if (edge.target === data.nodeId) {
                         return { ...edge, data: { ...edge.data, isRunning: true }, animated: true };
@@ -194,7 +196,7 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
             dispatch(updateNodeStatus({ nodeId: data.nodeId, status: 'COMPLETED' }));
             dispatch(addLog({ message: `Node ${data.nodeId} completed`, timestamp: new Date().toISOString() }));
              // Stop animation
-             setEdges((eds) => 
+             setEdges((eds) =>
                 eds.map((edge) => {
                     if (edge.target === data.nodeId) {
                         return { ...edge, data: { ...edge.data, isRunning: false }, animated: false, style: { stroke: '#10b981', strokeWidth: 2 } };
@@ -236,8 +238,8 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
           ...node,
           style: {
             ...node.style,
-            border: status === 'RUNNING' ? '2px solid #3b82f6' : 
-                    status === 'COMPLETED' ? '2px solid #10b981' : 
+            border: status === 'RUNNING' ? '2px solid #3b82f6' :
+                    status === 'COMPLETED' ? '2px solid #10b981' :
                     status === 'FAILED' ? '2px solid #ef4444' : undefined,
             boxShadow: status === 'RUNNING' ? '0 0 10px #3b82f6' : undefined,
           },
@@ -271,14 +273,14 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
 
       const type = event.dataTransfer.getData('application/reactflow');
       const label = event.dataTransfer.getData('application/reactflow/label'); // Get the label we stored
-      
+
       if (!type) return;
 
       const position = reactFlowInstance.screenToFlowPosition({
         x: event.clientX,
         y: event.clientY,
       });
-      
+
       const newNode: Node = {
         id: `${type}-${Date.now()}`,
         type,
@@ -323,7 +325,7 @@ export default function WorkflowCanvas({ workflowId, showMiniMap, isLocked, show
         {nodes.length === 0 && <EmptyState />}
         {showControls && <Controls position="bottom-left" />}
         {showMiniMap && (
-            <MiniMap 
+            <MiniMap
                 nodeColor={(n) => {
                     if (n.type === 'trigger') return '#3b82f6';
                     if (n.type === 'action') return '#10b981';

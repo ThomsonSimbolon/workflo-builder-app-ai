@@ -1,4 +1,4 @@
-import { validateWorkflow, ValidationResult, ValidationError } from '../validateWorkflow';
+import { validateWorkflow, ValidationResult, ValidationError } from '../../lib/validateWorkflow';
 import { Node, Edge } from 'reactflow';
 
 // Helper to create mock nodes
@@ -22,7 +22,7 @@ describe('validateWorkflow', () => {
       const result = validateWorkflow(nodes, edges);
 
       expect(result.valid).toBe(false);
-      expect(result.errors.some(e => e.message === 'Workflow must have at least one Trigger node')).toBe(true);
+      expect(result.errors.some((e: any) => e.message === 'Workflow must have at least one Trigger node')).toBe(true);
     });
 
     it('should pass with trigger node', () => {
@@ -33,7 +33,7 @@ describe('validateWorkflow', () => {
 
       const result = validateWorkflow(nodes, edges);
 
-      expect(result.errors.some(e => e.message.includes('Trigger'))).toBe(false);
+      expect(result.errors.some((e: any) => e.message.includes('Trigger'))).toBe(false);
     });
 
     it('should warn about disconnected trigger nodes', () => {
@@ -44,7 +44,7 @@ describe('validateWorkflow', () => {
 
       const result = validateWorkflow(nodes, edges);
 
-      expect(result.warnings.some(e => e.message.includes('not connected'))).toBe(true);
+      expect(result.warnings.some((e: any) => e.message.includes('not connected'))).toBe(true);
     });
 
     it('should warn about disconnected action nodes', () => {
@@ -56,7 +56,7 @@ describe('validateWorkflow', () => {
 
       const result = validateWorkflow(nodes, edges);
 
-      expect(result.warnings.some(e => e.message.includes('disconnected'))).toBe(true);
+      expect(result.warnings.some((e: any) => e.message.includes('disconnected'))).toBe(true);
     });
 
     it('should pass with connected nodes', () => {
@@ -105,7 +105,7 @@ describe('validateWorkflow', () => {
 
       const result = validateWorkflow(nodes, edges);
 
-      expect(result.errors.some(e => e.message.includes('url'))).toBe(true);
+      expect(result.errors.some((e: any) => e.message.includes('url'))).toBe(true);
     });
 
     it('should pass for action node with URL', () => {
@@ -130,7 +130,7 @@ describe('validateWorkflow', () => {
 
       const result = validateWorkflow(nodes, edges);
 
-      expect(result.errors.some(e => e.message.includes('url'))).toBe(false);
+      expect(result.errors.some((e: any) => e.message.includes('url'))).toBe(false);
     });
 
     it('should return error for condition node without required fields', () => {
@@ -155,7 +155,7 @@ describe('validateWorkflow', () => {
 
       const result = validateWorkflow(nodes, edges);
 
-      expect(result.errors.some(e => e.message.includes('field'))).toBe(true);
+      expect(result.errors.some((e: any) => e.message.includes('field'))).toBe(true);
     });
 
     it('should pass for condition node with required fields', () => {
@@ -183,7 +183,7 @@ describe('validateWorkflow', () => {
 
       const result = validateWorkflow(nodes, edges);
 
-      expect(result.errors.some(e => e.message.includes('field'))).toBe(false);
+      expect(result.errors.some((e: any) => e.message.includes('field'))).toBe(false);
     });
   });
 
