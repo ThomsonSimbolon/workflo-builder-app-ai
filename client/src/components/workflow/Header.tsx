@@ -162,6 +162,12 @@ export default function Header({
                 <button className="flex items-center gap-1 rounded-full bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-blue-400 border border-blue-500/20">
                   {selectedVersion}
                 </button>
+
+              {/* Execution Status */}
+              <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full border ${statusColors[displayStatus]} transition-all duration-300`}>
+                <StatusIcon />
+                <span className="text-xs font-medium uppercase tracking-wider">{displayStatus}</span>
+              </div>
             </div>
             <span className="text-xs text-slate-500">
               {lastSavedAt
@@ -176,12 +182,6 @@ export default function Header({
                 : 'Not saved yet'}
             </span>
           </div>
-        </div>
-
-        {/* Center: Execution Status */}
-        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border ${statusColors[displayStatus]} transition-all duration-300`}>
-            <StatusIcon />
-            <span className="text-xs font-medium uppercase tracking-wider">{displayStatus}</span>
         </div>
 
         {/* Right Controls */}
